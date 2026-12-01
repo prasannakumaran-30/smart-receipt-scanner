@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <a class="skip-link" href="#main">Skip to content</a>
   <header>
     <h1>Smart Receipt Scanner</h1>
     <nav>
@@ -16,15 +17,15 @@
     </nav>
   </header>
 
-  <main class="wide">
+  <main class="wide" id="main">
     <div id="error" class="banner error" hidden></div>
 
     <div class="filters">
       <div class="group" id="rangeGroup" role="group" aria-label="Date range">
-        <button class="chip" data-range="7">Last 7 days</button>
-        <button class="chip" data-range="30">Last 30 days</button>
-        <button class="chip" data-range="90">Last 90 days</button>
-        <button class="chip active" data-range="all">All time</button>
+        <button class="chip" data-range="7" aria-pressed="false">Last 7 days</button>
+        <button class="chip" data-range="30" aria-pressed="false">Last 30 days</button>
+        <button class="chip" data-range="90" aria-pressed="false">Last 90 days</button>
+        <button class="chip active" data-range="all" aria-pressed="true">All time</button>
       </div>
       <select id="categoryFilter" aria-label="Filter by category">
         <option value="">All categories</option>
@@ -32,12 +33,58 @@
       <button id="refresh" class="secondary" style="margin-left:auto">Refresh</button>
     </div>
 
-    <p id="empty" class="muted" hidden>
-      No receipts match this filter.
-      <a href="scan.html" id="emptyScanLink">Scan one</a> to see analytics here.
-    </p>
+    <div id="emptyFirstRun" class="empty-state" hidden>
+      <svg class="empty-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"
+           stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z"/>
+        <path d="M9 8h6M9 12h6M9 16h3"/>
+      </svg>
+      <h2>Nothing scanned yet</h2>
+      <p>
+        Scan a receipt and this page fills in &mdash; totals, where the money
+        went, and a table you can correct by hand.
+      </p>
+      <div class="row empty-actions">
+        <a href="scan.html" class="button-link">Scan a receipt</a>
+      </div>
+    </div>
 
-    <div id="dashboard">
+    <div id="emptyFiltered" class="empty-state" hidden>
+      <svg class="empty-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"
+           stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 5h18l-7 8v6l-4-2v-4z"/>
+      </svg>
+      <h2>No receipts in this range</h2>
+      <p id="emptyFilteredDetail">Nothing matches the filters above.</p>
+      <div class="row empty-actions">
+        <button class="secondary" id="clearFilters">Show all receipts</button>
+      </div>
+    </div>
+
+    <!-- Held at the dashboard's shape while /receipts is in flight, so the
+         page doesn't flash empty and then jump when the data lands. -->
+    <div id="skeleton">
+      <div class="result-grid">
+        <div class="stat"><div class="label">Total spent</div><div class="skeleton skel-tile"></div></div>
+        <div class="stat"><div class="label">Receipts</div><div class="skeleton skel-tile"></div></div>
+        <div class="stat"><div class="label">Average receipt</div><div class="skeleton skel-tile"></div></div>
+        <div class="stat"><div class="label">Top category</div><div class="skeleton skel-tile"></div></div>
+      </div>
+      <div class="dashboard-grid">
+        <div class="card"><h2>Spending over time</h2><div class="skeleton skel-chart"></div></div>
+        <div class="card"><h2>Running total</h2><div class="skeleton skel-chart"></div></div>
+        <div class="card"><h2>Spending by category</h2>
+          <div style="padding-top:0.5rem">
+            <div class="skeleton skel-row"></div><div class="skeleton skel-row"></div>
+            <div class="skeleton skel-row"></div><div class="skeleton skel-row"></div>
+            <div class="skeleton skel-row"></div>
+          </div>
+        </div>
+        <div class="card"><h2>Receipt sizes</h2><div class="skeleton skel-chart"></div></div>
+      </div>
+    </div>
+
+    <div id="dashboard" hidden>
       <div class="result-grid">
         <div class="stat">
           <div class="label">Total spent</div>
@@ -60,22 +107,22 @@
       <div class="dashboard-grid">
         <div class="card">
           <h2>Spending over time<span class="card-sub" id="timeRangeLabel"></span></h2>
-          <svg id="timechart" class="timechart" viewBox="0 0 760 180" preserveAspectRatio="none" role="img" aria-label="Spending by day"></svg>
+          <svg id="timechart" class="timechart" viewBox="0 0 760 180" role="img" aria-label="Spending by day"></svg>
         </div>
 
         <div class="card">
           <h2>Running total</h2>
-          <svg id="cumulativechart" class="timechart" viewBox="0 0 760 180" preserveAspectRatio="none" role="img" aria-label="Cumulative spending"></svg>
+          <svg id="cumulativechart" class="timechart" viewBox="0 0 760 180" role="img" aria-label="Cumulative spending"></svg>
         </div>
 
         <div class="card">
-          <h2>Spending by category</h2>
+          <h2>Spending by category<span class="card-sub">colour = category</span></h2>
           <div class="cat-rows" id="catRows"></div>
         </div>
 
         <div class="card">
-          <h2>Receipt sizes</h2>
-          <svg id="sizechart" class="timechart" viewBox="0 0 760 180" preserveAspectRatio="none" role="img" aria-label="Distribution of receipt amounts"></svg>
+          <h2>Receipt sizes<span class="card-sub">receipts per band</span></h2>
+          <svg id="sizechart" class="timechart" viewBox="0 0 760 180" role="img" aria-label="Distribution of receipt amounts"></svg>
         </div>
       </div>
 
@@ -89,7 +136,7 @@
                 <th>Amount</th>
                 <th>Category</th>
                 <th>File</th>
-                <th></th>
+                <th><span class="sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody id="receiptsBody"></tbody>
@@ -120,7 +167,10 @@
     }
 
     const errorEl = document.getElementById("error");
-    const emptyEl = document.getElementById("empty");
+    const emptyFirstRun = document.getElementById("emptyFirstRun");
+    const emptyFiltered = document.getElementById("emptyFiltered");
+    const emptyFilteredDetail = document.getElementById("emptyFilteredDetail");
+    const skeletonEl = document.getElementById("skeleton");
     const dashboard = document.getElementById("dashboard");
     const tooltip = document.getElementById("tooltip");
     const categoryFilter = document.getElementById("categoryFilter");
@@ -134,8 +184,22 @@
       errorEl.hidden = false;
     }
 
+    // Indian digit grouping (1,23,456.78) -- ₹57948.87 is genuinely hard to
+    // read at a glance, and this is the convention the amounts are in.
     function money(n) {
-      return `₹${Number(n || 0).toFixed(2)}`;
+      return `₹${Number(n || 0).toLocaleString("en-IN", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })}`;
+    }
+
+    // Compact form for axis and bar labels, where the full figure would
+    // collide with its neighbours.
+    function moneyShort(n) {
+      const v = Number(n || 0);
+      if (v >= 100000) return `₹${(v / 100000).toFixed(1)}L`;
+      if (v >= 1000) return `₹${(v / 1000).toFixed(1)}K`;
+      return `₹${Math.round(v)}`;
     }
 
     function dayKey(iso) {
@@ -203,6 +267,14 @@
       const total = entries.reduce((sum, [, v]) => sum + v, 0) || 1;
       const max = entries.length ? entries[0][1] : 1;
 
+      if (entries.length === 0) {
+        const note = document.createElement("p");
+        note.className = "chart-empty";
+        note.textContent = "No receipts with a readable amount in this range.";
+        container.appendChild(note);
+        return;
+      }
+
       for (const [name, amount] of entries) {
         const row = document.createElement("div");
         row.className = "cat-row";
@@ -252,6 +324,26 @@
     }
     function hideTooltip() { tooltip.hidden = true; }
 
+    // A chart with nothing to draw says so in place. Returning early left
+    // an empty axis on screen, which reads as a bug rather than as "no data".
+    function setChartEmpty(svg, message) {
+      const card = svg.closest(".card");
+      let note = card.querySelector(".chart-empty");
+      if (message) {
+        svg.hidden = true;
+        if (!note) {
+          note = document.createElement("p");
+          note.className = "chart-empty";
+          card.appendChild(note);
+        }
+        note.textContent = message;
+        note.hidden = false;
+      } else {
+        svg.hidden = false;
+        if (note) note.hidden = true;
+      }
+    }
+
     function svgEl(tag, attrs, className) {
       const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
       for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, v);
@@ -276,12 +368,20 @@
       document.getElementById("timeRangeLabel").textContent =
         days.length ? `${days[0]} → ${days[days.length - 1]}` : "";
 
-      if (days.length === 0) return;
+      if (days.length === 0) {
+        setChartEmpty(svg, "No dated receipts with an amount in this range.");
+        return;
+      }
+      setChartEmpty(svg, null);
 
       const width = 760, height = 180, padBottom = 24, padTop = 20;
       const plotHeight = height - padBottom - padTop;
-      const barGap = 2;
-      const barWidth = Math.max((width / days.length) - barGap, 3);
+      // Lay the bars across the full plot width rather than
+      // width/count-per-bar, which left a trailing gap and stopped the
+      // last bar short of the right edge.
+      const slot = width / days.length;
+      const barGap = Math.min(2, slot * 0.2);
+      const barWidth = Math.max(slot - barGap, 2);
       const max = Math.max(...days.map((d) => byDay[d]));
 
       svg.appendChild(svgEl("line", { x1: 0, x2: width, y1: height - padBottom, y2: height - padBottom }, "baseline"));
@@ -291,7 +391,7 @@
       days.forEach((day, i) => {
         const value = byDay[day];
         const barHeight = Math.max((value / max) * plotHeight, 2);
-        const x = i * (barWidth + barGap);
+        const x = i * slot + barGap / 2;
         const y = height - padBottom - barHeight;
 
         const rect = svgEl("rect", {
@@ -316,13 +416,17 @@
         // selectively" rule.
         if (i === maxIndex) {
           const label = svgEl("text", { x: (x + barWidth / 2).toFixed(1), y: (y - 6).toFixed(1), "text-anchor": "middle" }, "value-label");
-          label.textContent = money(value);
+          label.textContent = moneyShort(value);
           svg.appendChild(label);
         }
 
         // Sparse x-axis ticks: first, last, and a handful in between.
+        // Forcing the last tick can park it on top of the previous one
+        // when the two fall close together, so drop it in that case.
         const tickEvery = Math.max(Math.ceil(days.length / 6), 1);
-        if (i % tickEvery === 0 || i === days.length - 1) {
+        const isLast = i === days.length - 1;
+        const crowdsPrevious = isLast && (days.length - 1) % tickEvery < tickEvery / 2;
+        if ((i % tickEvery === 0 || isLast) && !crowdsPrevious) {
           const tick = svgEl("text", { x: (x + barWidth / 2).toFixed(1), y: height - 6, "text-anchor": "middle" }, "axis-label");
           tick.textContent = day.slice(5); // MM-DD
           svg.appendChild(tick);
@@ -349,7 +453,11 @@
         byDay[key] = (byDay[key] || 0) + r.amount;
       }
       const days = Object.keys(byDay).sort();
-      if (days.length === 0) return;
+      if (days.length === 0) {
+        setChartEmpty(svg, "No dated receipts with an amount in this range.");
+        return;
+      }
+      setChartEmpty(svg, null);
 
       let running = 0;
       const points = days.map((day) => {
@@ -415,12 +523,14 @@
       // every point."
       const last = coords[coords.length - 1];
       const endLabel = svgEl("text", { x: Math.min(last.x, width - 6), y: (last.y - 10).toFixed(1), "text-anchor": "end" }, "value-label");
-      endLabel.textContent = money(last.total);
+      endLabel.textContent = moneyShort(last.total);
       svg.appendChild(endLabel);
 
       const tickEvery = Math.max(Math.ceil(days.length / 6), 1);
       coords.forEach((c, i) => {
-        if (i % tickEvery === 0 || i === coords.length - 1) {
+        const isLast = i === coords.length - 1;
+        const crowdsPrevious = isLast && (coords.length - 1) % tickEvery < tickEvery / 2;
+        if ((i % tickEvery === 0 || isLast) && !crowdsPrevious) {
           const tick = svgEl("text", { x: c.x.toFixed(1), y: height - 6, "text-anchor": "middle" }, "axis-label");
           tick.textContent = c.day.slice(5);
           svg.appendChild(tick);
@@ -447,7 +557,11 @@
       svg.innerHTML = "";
 
       const amounts = records.map((r) => r.amount).filter((a) => typeof a === "number");
-      if (amounts.length === 0) return;
+      if (amounts.length === 0) {
+        setChartEmpty(svg, "No receipts with a readable amount in this range.");
+        return;
+      }
+      setChartEmpty(svg, null);
 
       const counts = SIZE_BUCKETS.map((b) => ({
         label: b.label,
@@ -457,16 +571,18 @@
 
       const width = 760, height = 180, padBottom = 24, padTop = 20;
       const plotHeight = height - padBottom - padTop;
-      const barGap = 16;
-      const barWidth = Math.min((width / counts.length) - barGap, 72);
-      const totalWidth = counts.length * (barWidth + barGap) - barGap;
-      const offsetX = (width - totalWidth) / 2;
+      // Five fixed buckets: give each an equal slot across the full width
+      // rather than capping the bar and centring the group, which left the
+      // histogram hugging the left of its card.
+      const slot = width / counts.length;
+      const barWidth = Math.min(slot * 0.62, 86);
+      const offsetX = (slot - barWidth) / 2;
 
       svg.appendChild(svgEl("line", { x1: 0, x2: width, y1: height - padBottom, y2: height - padBottom }, "baseline"));
 
       counts.forEach((bucket, i) => {
         const barHeight = bucket.count === 0 ? 0 : Math.max((bucket.count / max) * plotHeight, 4);
-        const x = offsetX + i * (barWidth + barGap);
+        const x = offsetX + i * slot;
         const y = height - padBottom - barHeight;
 
         const rect = svgEl("rect", {
@@ -474,7 +590,8 @@
           rx: 4, role: "img", "aria-label": `${bucket.label}: ${bucket.count} receipt${bucket.count === 1 ? "" : "s"}`,
         }, "bar");
         rect.tabIndex = 0;
-        rect.addEventListener("pointermove", (e) => showTooltip(e.clientX, e.clientY, String(bucket.count), bucket.label));
+        rect.addEventListener("pointermove", (e) => showTooltip(e.clientX, e.clientY,
+          `${bucket.count} receipt${bucket.count === 1 ? "" : "s"}`, bucket.label));
         rect.addEventListener("focus", () => {
           const box = rect.getBoundingClientRect();
           showTooltip(box.left + box.width / 2, box.top, String(bucket.count), bucket.label);
@@ -649,16 +766,33 @@
 
     // --- Orchestration ---------------------------------------------------
 
+    // Describes the active filters in words, so the empty state can say why
+    // nothing showed up rather than just that nothing did.
+    function activeFilterDescription() {
+      const bits = [];
+      if (categoryChoice) bits.push(`category "${categoryChoice}"`);
+      if (rangeDays !== "all") bits.push(`the last ${rangeDays} days`);
+      if (bits.length === 0) return "Nothing matches the filters above.";
+      return `No receipts in ${bits.join(" within ")}.`;
+    }
+
     function renderAll() {
       const records = filtered();
       const hasAny = allReceipts.length > 0;
       const hasFiltered = records.length > 0;
 
-      emptyEl.hidden = hasFiltered || !hasAny;
-      dashboard.hidden = !hasAny;
-      document.getElementById("emptyScanLink").hidden = hasAny;
+      // Three states, mutually exclusive: never scanned anything, scanned
+      // but nothing matches the filter, or there's data to draw.
+      skeletonEl.hidden = true;
+      emptyFirstRun.hidden = hasAny;
+      emptyFiltered.hidden = !hasAny || hasFiltered;
+      dashboard.hidden = !hasAny || !hasFiltered;
 
       if (!hasAny) return;
+      if (!hasFiltered) {
+        emptyFilteredDetail.textContent = activeFilterDescription();
+        return;
+      }
 
       const byCategory = renderTiles(records);
       renderCategoryRows(byCategory);
@@ -670,6 +804,12 @@
 
     async function load() {
       errorEl.hidden = true;
+      if (allReceipts.length === 0) {
+        skeletonEl.hidden = false;
+        dashboard.hidden = true;
+        emptyFirstRun.hidden = true;
+        emptyFiltered.hidden = true;
+      }
       try {
         const res = await fetch(`${window.API_BASE}/receipts`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -678,14 +818,29 @@
         populateCategoryFilter();
         renderAll();
       } catch (err) {
+        skeletonEl.hidden = true;
+        dashboard.hidden = true;
+        emptyFirstRun.hidden = true;
+        emptyFiltered.hidden = true;
         showError(
           `Could not load analytics from ${window.API_BASE || "the server"}. ` +
-          `Make sure the backend is running.`
+          `Make sure the backend is running, then press Refresh.`
         );
       }
     }
 
     document.getElementById("refresh").addEventListener("click", load);
+
+    document.getElementById("clearFilters").addEventListener("click", () => {
+      rangeDays = "all";
+      categoryChoice = "";
+      categoryFilter.value = "";
+      document.querySelectorAll("#rangeGroup .chip").forEach((c) => {
+        c.classList.toggle("active", c.dataset.range === "all");
+        c.setAttribute("aria-pressed", c.dataset.range === "all" ? "true" : "false");
+      });
+      renderAll();
+    });
     categoryFilter.addEventListener("change", () => {
       categoryChoice = categoryFilter.value;
       renderAll();
@@ -693,8 +848,12 @@
     document.getElementById("rangeGroup").addEventListener("click", (e) => {
       const btn = e.target.closest(".chip");
       if (!btn) return;
-      document.querySelectorAll("#rangeGroup .chip").forEach((c) => c.classList.remove("active"));
+      document.querySelectorAll("#rangeGroup .chip").forEach((c) => {
+        c.classList.remove("active");
+        c.setAttribute("aria-pressed", "false");
+      });
       btn.classList.add("active");
+      btn.setAttribute("aria-pressed", "true");
       rangeDays = btn.dataset.range;
       renderAll();
     });

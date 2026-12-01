@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <a class="skip-link" href="#main">Skip to content</a>
   <header>
     <h1>Smart Receipt Scanner</h1>
     <nav>
@@ -16,16 +17,15 @@
     </nav>
   </header>
 
-  <main>
+  <main id="main">
     <div id="offline" class="banner error" hidden></div>
 
     <div class="card">
       <h2>Upload receipts</h2>
 
-      <div id="dropzone" tabindex="0" role="button"
-           aria-label="Choose receipt images or drop them here">
+      <div id="dropzone" tabindex="0" role="button" aria-describedby="dropzoneHint">
         <strong>Drop receipt images here</strong>
-        <span class="hint">or click to choose files &mdash; PNG, JPG, BMP, TIFF or WebP. Select more than one to scan a batch.</span>
+        <span class="hint" id="dropzoneHint">or click to choose files &mdash; PNG, JPG, BMP, TIFF or WebP. Select more than one to scan a batch.</span>
       </div>
       <input type="file" id="receipt" accept="image/*" multiple hidden>
 
@@ -34,6 +34,23 @@
         <button id="reset" class="secondary" hidden>Clear</button>
         <span id="status" class="hint"></span>
       </div>
+
+      <div class="progress" id="progress" hidden>
+        <div class="progress-track" role="progressbar" id="progressBar"
+             aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"
+             aria-label="Batch scan progress">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <div class="progress-meta">
+          <span id="tallyScanned">0 scanned</span>
+          <span class="tally-ok" id="tallyOk" hidden></span>
+          <span class="tally-err" id="tallyErr" hidden></span>
+        </div>
+      </div>
+
+      <!-- Progress is announced here rather than on the visible text, so a
+           screen reader hears each step without the text being read twice. -->
+      <p class="sr-only" role="status" aria-live="polite" id="live"></p>
     </div>
 
     <div id="error" class="banner error" hidden></div>
@@ -58,6 +75,39 @@
     const queueCard = document.getElementById("queueCard");
     const queueCount = document.getElementById("queueCount");
     const queueEl = document.getElementById("queue");
+    const progressEl = document.getElementById("progress");
+    const progressBar = document.getElementById("progressBar");
+    const progressFill = document.getElementById("progressFill");
+    const tallyScanned = document.getElementById("tallyScanned");
+    const tallyOk = document.getElementById("tallyOk");
+    const tallyErr = document.getElementById("tallyErr");
+    const liveEl = document.getElementById("live");
+
+    function announce(message) {
+      liveEl.textContent = message;
+    }
+
+    // Live tally while a batch runs, so the numbers climb as it goes
+    // instead of appearing all at once in the closing banner.
+    function updateProgress(done, total) {
+      const pct = total ? Math.round((done / total) * 100) : 0;
+      progressEl.hidden = total === 0;
+      progressFill.style.width = `${pct}%`;
+      progressBar.setAttribute("aria-valuenow", String(pct));
+
+      const ok = queue.filter((e) => e.status === "done" && e.result.amount != null).length;
+      const noAmount = queue.filter((e) => e.status === "done" && e.result.amount == null).length;
+      const failed = queue.filter((e) => e.status === "error").length;
+
+      tallyScanned.textContent = `${done} of ${total} scanned`;
+      tallyOk.hidden = ok === 0;
+      tallyOk.textContent = ok ? `${ok} with an amount` : "";
+      tallyErr.hidden = failed === 0 && noAmount === 0;
+      const problems = [];
+      if (noAmount) problems.push(`${noAmount} no amount`);
+      if (failed) problems.push(`${failed} failed`);
+      tallyErr.textContent = problems.join(" · ");
+    }
 
     // Each entry: { file, status: "pending"|"scanning"|"done"|"error", result, row }
     let queue = [];
@@ -140,6 +190,10 @@
         }
 
         row.append(thumb, info, statusBadge(entry.status));
+        if (entry.justDone) {
+          row.classList.add("just-done");
+          entry.justDone = false;
+        }
         queueEl.appendChild(row);
         entry.row = row;
       }
@@ -197,6 +251,9 @@
       resetBtn.hidden = true;
       statusEl.textContent = "";
       summaryEl.hidden = true;
+      progressEl.hidden = true;
+      progressFill.style.width = "0";
+      announce("Cleared.");
       clearError();
       renderQueue();
     });
@@ -222,6 +279,7 @@
         entry.status = "error";
         entry.error = "Could not reach the server";
       }
+      entry.justDone = true;
       renderQueue();
     }
 
@@ -233,13 +291,18 @@
 
       const pending = queue.filter((e) => e.status === "pending" || e.status === "error");
       let done = 0;
+      updateProgress(0, pending.length);
+      announce(`Scanning ${pending.length} receipt${pending.length === 1 ? "" : "s"}.`);
+
       for (const entry of pending) {
-        done += 1;
-        statusEl.innerHTML = `<span class="spinner"></span> Scanning ${done} of ${pending.length}…`;
+        statusEl.innerHTML = `<span class="spinner"></span> Scanning ${done + 1} of ${pending.length}…`;
         // Sequential, not parallel: a shared OCR process and a single JSON
         // data file behind the API means concurrent requests would just
         // queue up anyway, and this keeps progress legible per file.
         await scanOne(entry);
+        done += 1;
+        updateProgress(done, pending.length);
+        announce(`${done} of ${pending.length} scanned.`);
       }
 
       statusEl.textContent = "";
@@ -261,6 +324,7 @@
       }
       summaryEl.className = failed > 0 || noAmount > 0 ? "banner error" : "banner ok";
       summaryEl.hidden = false;
+      announce(parts.join(". ") + ".");
     });
 
     checkHealth();

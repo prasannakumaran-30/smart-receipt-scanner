@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <a class="skip-link" href="#main">Skip to content</a>
   <header>
     <h1>Smart Receipt Scanner</h1>
     <nav>
@@ -16,7 +17,7 @@
     </nav>
   </header>
 
-  <main class="hero-main">
+  <main class="hero-main" id="main">
     <section class="hero">
       <div class="hero-copy">
         <h2 class="hero-title">A photo of a receipt in.<br>A spending picture out.</h2>
@@ -97,9 +98,16 @@
         if (!res.ok) return;
         const data = await res.json();
         if (data.count > 0) {
+          // /analytics counts only receipts it could read an amount from,
+          // so the copy says "with a readable total" rather than implying
+          // it's every receipt on file -- the table on the analytics page
+          // will show more than this if any scans came back without one.
+          const total = Number(data.total_sum).toLocaleString("en-IN", {
+            minimumFractionDigits: 2, maximumFractionDigits: 2,
+          });
           document.getElementById("heroStat").textContent =
-            `Tracking ${data.count} receipt${data.count === 1 ? "" : "s"} so far, ` +
-            `₹${Number(data.total_sum).toFixed(2)} in total.`;
+            `₹${total} tracked across ${data.count} ` +
+            `receipt${data.count === 1 ? "" : "s"} with a readable total.`;
         }
       } catch {
         // Offline or API not running yet -- the fallback copy already covers this.

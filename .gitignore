@@ -24,3 +24,7 @@ backend/.data-*.json
 
 # OS noise
 .DS_Store
+
+# Node deps for the optional accessibility audit (scripts/audit_a11y.mjs)
+node_modules/
+package-lock.json
