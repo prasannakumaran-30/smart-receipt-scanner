@@ -16,7 +16,7 @@
     </nav>
   </header>
 
-  <main>
+  <main class="wide">
     <div id="error" class="banner error" hidden></div>
 
     <div class="filters">
@@ -57,24 +57,26 @@
         </div>
       </div>
 
-      <div class="card">
-        <h2>Spending over time<span class="card-sub" id="timeRangeLabel"></span></h2>
-        <svg id="timechart" class="timechart" viewBox="0 0 760 180" preserveAspectRatio="none" role="img" aria-label="Spending by day"></svg>
-      </div>
+      <div class="dashboard-grid">
+        <div class="card">
+          <h2>Spending over time<span class="card-sub" id="timeRangeLabel"></span></h2>
+          <svg id="timechart" class="timechart" viewBox="0 0 760 180" preserveAspectRatio="none" role="img" aria-label="Spending by day"></svg>
+        </div>
 
-      <div class="card">
-        <h2>Running total</h2>
-        <svg id="cumulativechart" class="timechart" viewBox="0 0 760 180" preserveAspectRatio="none" role="img" aria-label="Cumulative spending"></svg>
-      </div>
+        <div class="card">
+          <h2>Running total</h2>
+          <svg id="cumulativechart" class="timechart" viewBox="0 0 760 180" preserveAspectRatio="none" role="img" aria-label="Cumulative spending"></svg>
+        </div>
 
-      <div class="card">
-        <h2>Spending by category</h2>
-        <div class="cat-rows" id="catRows"></div>
-      </div>
+        <div class="card">
+          <h2>Spending by category</h2>
+          <div class="cat-rows" id="catRows"></div>
+        </div>
 
-      <div class="card">
-        <h2>Receipt sizes</h2>
-        <svg id="sizechart" class="timechart" viewBox="0 0 760 180" preserveAspectRatio="none" role="img" aria-label="Distribution of receipt amounts"></svg>
+        <div class="card">
+          <h2>Receipt sizes</h2>
+          <svg id="sizechart" class="timechart" viewBox="0 0 760 180" preserveAspectRatio="none" role="img" aria-label="Distribution of receipt amounts"></svg>
+        </div>
       </div>
 
       <div class="card">

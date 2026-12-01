@@ -494,3 +494,18 @@ table.receipts .category-pill .dot { width: 8px; height: 8px; border-radius: 50%
 .timechart .trend-line { stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .timechart .trend-dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
 .timechart .crosshair { stroke: var(--border); stroke-width: 1; }
+
+/* Analytics gets a wider canvas so the chart grid has room to breathe */
+main.wide { max-width: 1180px; }
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  align-items: start;
+}
+.dashboard-grid .card { margin-bottom: 0; }
+
+@media (max-width: 860px) {
+  .dashboard-grid { grid-template-columns: 1fr; }
+}
