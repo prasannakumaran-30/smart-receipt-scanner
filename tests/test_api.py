@@ -214,9 +214,7 @@ def test_wide_column_receipt_still_pairs_label_with_amount(client, receipt_image
     assert body["amount_source"] == "label"
 
 
-@needs_ocr
-@pytest.mark.ocr
-def test_default_psm_is_four_not_three():
-    """Guard the setting itself -- psm 3 silently breaks wide receipts."""
+def test_default_psm_is_the_benchmarked_choice():
+    """psm 6 measured best on SROIE: 55.4%, vs 49.1% psm 4 and 48.2% psm 3."""
     import config
-    assert config.TESSERACT_PSM == "4"
+    assert config.TESSERACT_PSM == "6"

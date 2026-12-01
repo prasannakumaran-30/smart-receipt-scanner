@@ -14,8 +14,18 @@ def test_grand_total_outranks_plain_total():
     assert extract_amount("TOTAL 50.00\nGRAND TOTAL 55.00") == 55.00
 
 
-def test_subtotal_is_never_treated_as_total():
-    assert extract_amount("SUBTOTAL 6.48") is None
+def test_total_outranks_subtotal_when_both_present():
+    """SUBTOTAL must lose to TOTAL, but is not disqualified outright.
+
+    The first version returned None for a receipt whose only total-like line
+    was a subtotal. The SROIE benchmark showed that is wrong: when a receipt
+    has no separate total line, the subtotal IS the total, and the dataset
+    annotates it that way (e.g. receipts 011 and 074). Subtotal is now a
+    penalty rather than a veto, which is worth several points of accuracy.
+    """
+    assert extract_amount("SUBTOTAL 6.48\nTOTAL 7.00") == 7.00
+    # Alone, it is the best available answer rather than no answer.
+    assert extract_amount("SUBTOTAL 6.48") == 6.48
 
 
 @pytest.mark.parametrize("line,expected", [

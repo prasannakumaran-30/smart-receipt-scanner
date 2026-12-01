@@ -5,6 +5,11 @@ the expense, and charts your spending by category.
 
 Python · Flask · Tesseract OCR · Chart.js
 
+**Total-extraction accuracy: 55.4% exact match on the SROIE benchmark** (626
+real annotated receipt photographs), against 13.4% for the naive regex it
+replaced. Full results, failure analysis and the 82.7% OCR ceiling are in
+[benchmark/results.md](benchmark/results.md).
+
 ## Why the parsing is not just a regex
 
 The obvious way to find a total is to take the last money-looking number in the
@@ -33,26 +38,25 @@ a *Smart TV* receipt used to be filed under Groceries.
 ## Why page segmentation mode matters
 
 Receipts put the label on the left and the amount on the right, often with a
-wide gap. Tesseract's default mode (`--psm 3`, fully automatic) reads such a
-page **column-wise** -- every label first, then every amount:
+wide gap. Tesseract's default mode (`--psm 3`) can read such a page
+**column-wise** — every label first, then every amount — so `TOTAL` and `7.00`
+land on different lines and no line-based parser can pair them.
 
-```
-TOTAL          <- labels
-CASH
-CHANGE
-7.00           <- then amounts
-10.00
-3.00
-```
+Which mode is actually best was settled by measurement, not by inspection:
 
-`TOTAL` and `7.00` land on different lines, so no line-based parser can pair
-them and the total is missed. This app defaults to `--psm 4`, "a single column
-of text of variable sizes", which is what a receipt actually is, and keeps each
-label beside its amount.
+| Mode | Meaning | SROIE accuracy |
+|---|---|---:|
+| 3 | Fully automatic (pytesseract default) | 48.2% |
+| 4 | Single column of variable-size text | 49.1% |
+| 6 | Single uniform block of text | **55.4%** |
 
-This is a large improvement, not a guarantee. A receipt with very wide gaps and
-no full-width header line can still be split column-wise. If a total is missed
-on a particular receipt, try `TESSERACT_PSM=6`.
+The app defaults to **psm 6**. Worth noting how this went: an earlier version
+defaulted to psm 4, reasoning that "a single column of variable-size text" is
+literally what a receipt is, on the evidence of one synthetic test image. The
+benchmark showed psm 4 is worth only 0.9pp over the default while psm 6 is
+worth 6.3pp. The tidy argument was wrong and the measurement corrected it.
+
+Override with `TESSERACT_PSM` if a particular receipt behaves oddly.
 
 ## Project layout
 
@@ -70,6 +74,7 @@ frontend/
   config.js        shared API base URL
   style.css        shared styles
 tests/             pytest suite (59 tests)
+benchmark/         SROIE accuracy benchmark + results
 docs/              SRS, design, testing and report documents
 ```
 
@@ -164,8 +169,11 @@ category and original filename are recorded.
 - Categories are keyword rules, not a trained classifier, so an unrecognized
   merchant falls to `Others`.
 - OCR quality drives everything; a blurred or skewed photo may yield no total.
-- Very wide label-to-amount gaps with no header line can still be read
-  column-wise by Tesseract, which hides the total. See the page segmentation
-  section above.
+- Accuracy is 55.4%, not 95%. On 108 of 626 benchmark receipts OCR never
+  produces the true figure at all, capping any rule-based parser at 82.7%.
+  Closing the rest needs image preprocessing or a layout-aware model
+  (LayoutLM, Donut) rather than more regex.
+- Categories are keyword rules with no quantitative evaluation — unlike total
+  extraction, this part is still unmeasured.
 - The JSON store is single-process and has no auth. It suits a local demo, not
   concurrent users.

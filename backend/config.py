@@ -56,11 +56,20 @@ CORS_ORIGINS = os.environ.get("CORS_ORIGINS", "*")
 
 # Tesseract page segmentation mode.
 #
-# pytesseract defaults to psm 3 (fully automatic page segmentation), which on a
-# receipt with wide gaps between the label and the amount reads the page
-# COLUMN-wise: every label first, then every amount. "TOTAL" and "7.00" end up
-# on different lines and cannot be paired, so the total is missed entirely.
+# pytesseract defaults to psm 3 (fully automatic). On a receipt with wide gaps
+# between label and amount, psm 3 can read the page COLUMN-wise -- every label
+# first, then every amount -- so "TOTAL" and "7.00" land on different lines and
+# cannot be paired.
 #
-# psm 4 means "a single column of text of variable sizes" -- exactly what a
-# receipt is -- and keeps each label with its amount on one line.
-TESSERACT_PSM = os.environ.get("TESSERACT_PSM", "4")
+# The default here is chosen by measurement, not intuition. Exact-match
+# accuracy for total extraction over the 626-receipt SROIE benchmark
+# (see benchmark/README.md):
+#
+#     psm 3 (Tesseract default) ... 48.2%
+#     psm 4 ("single column")   ... 49.1%
+#     psm 6 ("uniform block")   ... 55.4%   <- default
+#
+# psm 6 wins by 6.3 points. An earlier version of this file defaulted to psm 4
+# on the strength of a single synthetic test image; the benchmark showed that
+# was the wrong call.
+TESSERACT_PSM = os.environ.get("TESSERACT_PSM", "6")
