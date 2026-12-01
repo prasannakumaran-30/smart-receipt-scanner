@@ -3,7 +3,7 @@
 Upload a photo of a receipt; the app OCRs it, works out the total, categorizes
 the expense, and charts your spending by category.
 
-Python · Flask · Tesseract OCR · Chart.js
+Python · Flask · Tesseract OCR
 
 **Total-extraction accuracy: 61.4% exact match on the SROIE benchmark** (626
 real annotated receipt photographs), against 13.4% for the naive regex it
@@ -69,11 +69,14 @@ backend/
   categorize.py    keyword-based expense categories
   store.py         atomic JSON record of processed receipts
 frontend/
-  index.html       scan page (drag and drop, preview, results)
-  analytics.html   totals and spending-by-category chart
+  index.html       landing page
+  scan.html        scan page (batch drag-and-drop upload, preview, results)
+  analytics.html   dashboard: trend, running total, category split,
+                   receipt-size distribution, and an editable receipts table
   config.js        shared API base URL
   style.css        shared styles
-tests/             pytest suite (59 tests)
+tests/             pytest suite (80 tests, +4 real-OCR tests run when
+                   Tesseract is installed)
 benchmark/         SROIE accuracy benchmark + results
 notebooks/         LayoutLMv3 comparison (run on free Colab GPU)
 docs/              SRS, design, testing and report documents
