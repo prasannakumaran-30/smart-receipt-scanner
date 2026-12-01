@@ -73,3 +73,19 @@ CORS_ORIGINS = os.environ.get("CORS_ORIGINS", "*")
 # on the strength of a single synthetic test image; the benchmark showed that
 # was the wrong call.
 TESSERACT_PSM = os.environ.get("TESSERACT_PSM", "6")
+
+# Optional path to a tessdata directory, passed to Tesseract as
+# --tessdata-dir. Set this to a copy of tessdata_best for a measured accuracy
+# gain.
+#
+# Linux distributions ship the "fast" integer-quantised language model (about
+# 4 MB). The full-accuracy float model from tessdata_best is about 15 MB and
+# is measurably better on receipt photographs:
+#
+#     fast model (distro default) ... 55.4% exact match
+#     tessdata_best              ... 60.0%   (+4.6pp, p = 0.016)
+#
+# It is roughly 2-4x slower per image, which still leaves a single receipt
+# comfortably inside the 5-second budget in docs/SRS.md. See
+# benchmark/results.md for the measurement and README.md for how to install it.
+TESSDATA_DIR = os.environ.get("TESSDATA_DIR", "")

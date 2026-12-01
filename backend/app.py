@@ -41,6 +41,8 @@ def create_app():
             "status": "ok",
             "ocr_available": ocr.is_available(),
             "tesseract_path": config.find_tesseract(),
+            "tessdata_dir": config.TESSDATA_DIR or None,
+            "psm": config.TESSERACT_PSM,
         })
 
     @app.post("/ocr")

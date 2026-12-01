@@ -58,11 +58,14 @@ def image_to_text(image_path, psm=None):
         configure()
 
     mode = psm if psm is not None else config.TESSERACT_PSM
+    cfg = f"--psm {mode}"
+    if config.TESSDATA_DIR:
+        cfg += f' --tessdata-dir "{config.TESSDATA_DIR}"'
 
     try:
         with Image.open(image_path) as img:
             img.load()
-            return pytesseract.image_to_string(img, config=f"--psm {mode}")
+            return pytesseract.image_to_string(img, config=cfg)
     except (UnidentifiedImageError, OSError) as exc:
         raise InvalidImage(f"not a readable image: {exc}") from exc
     except pytesseract.TesseractNotFoundError as exc:

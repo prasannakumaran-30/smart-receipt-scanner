@@ -218,3 +218,36 @@ def test_default_psm_is_the_benchmarked_choice():
     """psm 6 measured best on SROIE: 55.4%, vs 49.1% psm 4 and 48.2% psm 3."""
     import config
     assert config.TESSERACT_PSM == "6"
+
+
+def test_health_reports_ocr_configuration():
+    """The two settings that move accuracy should be visible at a glance."""
+    import config
+    from app import create_app
+    app = create_app()
+    app.config.update(TESTING=True)
+    with app.test_client() as c:
+        body = c.get("/health").get_json()
+    assert body["psm"] == config.TESSERACT_PSM
+    assert "tessdata_dir" in body
+
+
+def test_tessdata_dir_is_passed_to_tesseract(monkeypatch, tmp_path):
+    """TESSDATA_DIR must reach Tesseract as --tessdata-dir, or the
+    tessdata_best accuracy gain silently does not happen."""
+    import config
+    import ocr as ocr_mod
+    seen = {}
+
+    def fake(img, config=None):          # noqa: A002
+        seen["config"] = config
+        return "TOTAL 1.00"
+
+    monkeypatch.setattr(config, "TESSDATA_DIR", "/opt/tessdata_best")
+    monkeypatch.setattr(ocr_mod.pytesseract, "image_to_string", fake)
+    img = tmp_path / "x.png"
+    from PIL import Image
+    Image.new("RGB", (40, 40), "white").save(img)
+    ocr_mod.image_to_text(str(img))
+    assert "--tessdata-dir" in seen["config"]
+    assert "/opt/tessdata_best" in seen["config"]

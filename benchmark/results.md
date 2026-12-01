@@ -206,3 +206,51 @@ This inverts the priority order:
 The LayoutLMv3 notebook still runs all three comparisons, because confirming
 that 3 ≈ 2 is itself the result worth having: it would show the remaining
 problem is reading the image, not interpreting the text.
+
+
+---
+
+# First real win: use the full-accuracy Tesseract model
+
+Linux distributions ship Tesseract's **"fast" integer-quantised** language
+model — about 4 MB, and on this machine dated 2019. The `tessdata_best`
+float model is about 15 MB. Swapping it in is a config change, no code.
+
+| Model | Size | Exact match | Δ | fixed | broke | p |
+|---|---:|---:|---:|---:|---:|---:|
+| fast (distro default) | 4 MB | 55.4% | — | — | — | — |
+| **tessdata_best** | 15 MB | **60.0%** | **+4.6pp** | 83 | 54 | **0.016** |
+
+**The first change this session to pass a paired significance test as an
+improvement.** Everything else measured either made no difference or was
+worse.
+
+It also lifts the ceiling, because fewer receipts lose their digits entirely:
+
+| Model | Correct | OCR never saw the value | Ceiling |
+|---|---:|---:|---:|
+| fast | 55.4% | 17.3% | 82.7% |
+| tessdata_best | 60.0% | 15.2% | 84.8% |
+
+## Cost
+
+Roughly 2–4x slower per image (626 receipts took 8 minutes on 2 cores versus
+about 2). Per receipt that is ~0.3s to ~1.2s, still well inside the
+5-second budget in `docs/SRS.md`.
+
+## Shipped as
+
+`TESSDATA_DIR`, passed through to Tesseract as `--tessdata-dir`. Unset, the
+app uses the system model and behaves exactly as before, so this is opt-in
+rather than a new install requirement. `/health` reports the active value, and
+a unit test asserts the flag actually reaches Tesseract — without it the gain
+would silently not happen.
+
+## Install
+
+```bash
+git clone --depth 1 --filter=blob:none --sparse \
+  https://github.com/tesseract-ocr/tessdata_best.git
+cd tessdata_best && git sparse-checkout set --skip-checks eng.traineddata
+export TESSDATA_DIR="$PWD"
+```

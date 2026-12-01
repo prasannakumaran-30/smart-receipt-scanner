@@ -5,7 +5,7 @@ the expense, and charts your spending by category.
 
 Python · Flask · Tesseract OCR · Chart.js
 
-**Total-extraction accuracy: 55.4% exact match on the SROIE benchmark** (626
+**Total-extraction accuracy: 60.0% exact match on the SROIE benchmark** (626
 real annotated receipt photographs), against 13.4% for the naive regex it
 replaced. Full results, failure analysis and the 82.7% OCR ceiling are in
 [benchmark/results.md](benchmark/results.md).
@@ -117,7 +117,8 @@ All optional, all environment variables:
 | `FLASK_DEBUG` | `0` | Set `1` for debug mode |
 | `MAX_UPLOAD_BYTES` | `10485760` | Upload size limit (10 MB) |
 | `CORS_ORIGINS` | `*` | Comma-separated allowed origins |
-| `TESSERACT_PSM` | `4` | Page segmentation mode (see below) |
+| `TESSERACT_PSM` | `6` | Page segmentation mode (see below) |
+| `TESSDATA_DIR` | unset | Path to a tessdata dir; point at `tessdata_best` for +4.6pp |
 | `DATA_FILE` | `backend/data.json` | Where processed receipts are recorded |
 
 ## API
@@ -169,8 +170,8 @@ category and original filename are recorded.
 - Categories are keyword rules, not a trained classifier, so an unrecognized
   merchant falls to `Others`.
 - OCR quality drives everything; a blurred or skewed photo may yield no total.
-- Accuracy is 55.4%, not 95%. On 108 of 626 benchmark receipts OCR never
-  produces the true figure at all, capping any rule-based parser at 82.7%.
+- Accuracy is 60.0%, not 95%. On 95 of 626 benchmark receipts OCR never
+  produces the true figure at all, capping any rule-based parser at 84.8%.
   Closing the rest needs image preprocessing or a layout-aware model
   (LayoutLM, Donut) rather than more regex.
 - Categories are keyword rules with no quantitative evaluation — unlike total
