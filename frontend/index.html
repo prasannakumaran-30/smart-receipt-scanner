@@ -3,198 +3,108 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Scan receipt &middot; Smart Receipt Scanner</title>
+  <title>Smart Receipt Scanner</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header>
     <h1>Smart Receipt Scanner</h1>
     <nav>
-      <a href="index.html" aria-current="page">Scan</a>
+      <a href="index.html" aria-current="page">Home</a>
+      <a href="scan.html">Scan</a>
       <a href="analytics.html">Analytics</a>
     </nav>
   </header>
 
-  <main>
-    <div id="offline" class="banner error" hidden></div>
-
-    <div class="card">
-      <h2>Upload a receipt</h2>
-
-      <div id="dropzone" tabindex="0" role="button"
-           aria-label="Choose a receipt image or drop one here">
-        <strong>Drop a receipt image here</strong>
-        <span class="hint">or click to choose a file &mdash; PNG, JPG, BMP, TIFF or WebP</span>
-      </div>
-      <input type="file" id="receipt" accept="image/*" hidden>
-
-      <img id="preview" alt="Selected receipt preview" hidden>
-
-      <div class="row" style="margin-top:1rem">
-        <button id="scan" disabled>Scan receipt</button>
-        <button id="reset" class="secondary" hidden>Clear</button>
-        <span id="status" class="hint"></span>
-      </div>
-    </div>
-
-    <div id="error" class="banner error" hidden></div>
-
-    <div class="card" id="results" hidden>
-      <h2>Extracted details</h2>
-      <div class="result-grid">
-        <div class="stat">
-          <div class="label">Amount</div>
-          <div class="value" id="amount">&mdash;</div>
-          <div class="hint" id="amountSource"></div>
+  <main class="hero-main">
+    <section class="hero">
+      <div class="hero-copy">
+        <h2 class="hero-title">A photo of a receipt in.<br>A spending picture out.</h2>
+        <p class="hero-sub">
+          Drop in a photo. It reads the total, works out what it's for, and
+          keeps a running picture of where the money's going &mdash; so the
+          only typing left is fixing the odd one it gets wrong.
+        </p>
+        <div class="row hero-actions">
+          <a href="scan.html" class="button-link">Scan a receipt</a>
+          <a href="analytics.html" class="button-link secondary">View analytics</a>
         </div>
-        <div class="stat">
-          <div class="label">Category</div>
-          <div class="value" id="category">&mdash;</div>
-        </div>
+        <p class="hero-stat" id="heroStat">
+          Benchmarked at 61% exact-match accuracy against 626 real receipts.
+        </p>
       </div>
-      <h2>Raw OCR text</h2>
-      <pre id="rawText"></pre>
-    </div>
+
+      <div class="hero-art" aria-hidden="true">
+        <svg viewBox="0 0 320 360" class="receipt-svg">
+          <defs>
+            <linearGradient id="beamGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#4f9cf9" stop-opacity="0"/>
+              <stop offset="50%" stop-color="#4f9cf9" stop-opacity="0.9"/>
+              <stop offset="100%" stop-color="#4f9cf9" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+
+          <polygon class="receipt-body" points="
+            30,10 50,2 70,10 90,2 110,10 130,2 150,10 170,2 190,10 210,2 230,10 250,2 270,10
+            270,330 250,338 230,330 210,338 190,330 170,338 150,330 130,338 110,330 90,338 70,330 50,338 30,330
+          "/>
+
+          <!-- Ghost text lines that resolve as the beam passes -->
+          <rect class="r-line" x="55" y="48" width="150" height="8" rx="4" style="--d:0.05s"/>
+          <rect class="r-line" x="55" y="68" width="100" height="8" rx="4" style="--d:0.12s"/>
+
+          <rect class="r-line" x="55" y="104" width="190" height="6" rx="3" style="--d:0.28s"/>
+          <rect class="r-line" x="55" y="120" width="130" height="6" rx="3" style="--d:0.33s"/>
+          <rect class="r-line" x="55" y="136" width="160" height="6" rx="3" style="--d:0.38s"/>
+          <rect class="r-line" x="55" y="152" width="110" height="6" rx="3" style="--d:0.43s"/>
+          <rect class="r-line" x="55" y="168" width="170" height="6" rx="3" style="--d:0.48s"/>
+          <rect class="r-line" x="55" y="184" width="140" height="6" rx="3" style="--d:0.53s"/>
+          <rect class="r-line" x="55" y="200" width="155" height="6" rx="3" style="--d:0.58s"/>
+          <rect class="r-line" x="55" y="216" width="120" height="6" rx="3" style="--d:0.63s"/>
+
+          <rect class="r-total-bg" x="48" y="250" width="200" height="34" rx="6"/>
+          <rect class="r-line r-total-label" x="60" y="260" width="60" height="8" rx="4" style="--d:0.78s"/>
+          <text class="r-total-value" x="236" y="272" text-anchor="end" style="--d:0.95s">&#8377;847.50</text>
+
+          <rect class="scan-beam" x="24" y="0" width="252" height="26" fill="url(#beamGrad)"/>
+        </svg>
+      </div>
+    </section>
+
+    <section class="hero-footnotes">
+      <div class="footnote">
+        <div class="footnote-value">7</div>
+        <div class="footnote-label">spending categories, assigned automatically</div>
+      </div>
+      <div class="footnote">
+        <div class="footnote-value">&lt; 2s</div>
+        <div class="footnote-label">per receipt, run locally &mdash; nothing leaves your machine</div>
+      </div>
+      <div class="footnote">
+        <div class="footnote-value">1 click</div>
+        <div class="footnote-label">to correct a wrong amount or category later</div>
+      </div>
+    </section>
   </main>
 
   <script src="config.js"></script>
   <script>
-    const fileInput = document.getElementById("receipt");
-    const dropzone = document.getElementById("dropzone");
-    const preview = document.getElementById("preview");
-    const scanBtn = document.getElementById("scan");
-    const resetBtn = document.getElementById("reset");
-    const statusEl = document.getElementById("status");
-    const errorEl = document.getElementById("error");
-    const offlineEl = document.getElementById("offline");
-    const resultsEl = document.getElementById("results");
-
-    let selected = null;
-
-    function showError(message) {
-      errorEl.textContent = message;
-      errorEl.hidden = false;
-    }
-
-    function clearError() {
-      errorEl.hidden = true;
-      errorEl.textContent = "";
-    }
-
-    // Tell the user up front if the API is unreachable or OCR is missing,
-    // rather than letting the first scan fail mysteriously.
-    async function checkHealth() {
+    // Swap the benchmark line for the user's own numbers once there's real
+    // data to show -- the static claim is a fallback for a fresh install.
+    (async () => {
       try {
-        const res = await fetch(`${window.API_BASE}/health`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const body = await res.json();
-        if (!body.ocr_available) {
-          offlineEl.textContent =
-            "The server is running but Tesseract OCR was not found. " +
-            "Install Tesseract or set the TESSERACT_CMD environment variable.";
-          offlineEl.hidden = false;
+        const res = await fetch(`${window.API_BASE}/analytics`);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.count > 0) {
+          document.getElementById("heroStat").textContent =
+            `Tracking ${data.count} receipt${data.count === 1 ? "" : "s"} so far, ` +
+            `₹${Number(data.total_sum).toFixed(2)} in total.`;
         }
       } catch {
-        offlineEl.textContent =
-          `Cannot reach the API at ${window.API_BASE}. Start the backend with ` +
-          `"python backend/app.py".`;
-        offlineEl.hidden = false;
+        // Offline or API not running yet -- the fallback copy already covers this.
       }
-    }
-
-    function selectFile(file) {
-      if (!file) return;
-      if (!file.type.startsWith("image/")) {
-        showError("That file is not an image.");
-        return;
-      }
-      clearError();
-      selected = file;
-      preview.src = URL.createObjectURL(file);
-      preview.hidden = false;
-      scanBtn.disabled = false;
-      resetBtn.hidden = false;
-      statusEl.textContent = file.name;
-    }
-
-    dropzone.addEventListener("click", () => fileInput.click());
-    dropzone.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.click(); }
-    });
-    fileInput.addEventListener("change", () => selectFile(fileInput.files[0]));
-
-    ["dragenter", "dragover"].forEach((evt) =>
-      dropzone.addEventListener(evt, (e) => {
-        e.preventDefault();
-        dropzone.classList.add("dragover");
-      })
-    );
-    ["dragleave", "drop"].forEach((evt) =>
-      dropzone.addEventListener(evt, (e) => {
-        e.preventDefault();
-        dropzone.classList.remove("dragover");
-      })
-    );
-    dropzone.addEventListener("drop", (e) => selectFile(e.dataTransfer.files[0]));
-
-    resetBtn.addEventListener("click", () => {
-      selected = null;
-      fileInput.value = "";
-      preview.hidden = true;
-      scanBtn.disabled = true;
-      resetBtn.hidden = true;
-      statusEl.textContent = "";
-      resultsEl.hidden = true;
-      clearError();
-    });
-
-    scanBtn.addEventListener("click", async () => {
-      if (!selected) return;
-      clearError();
-      scanBtn.disabled = true;
-      statusEl.innerHTML = '<span class="spinner"></span> Scanning…';
-
-      const form = new FormData();
-      form.append("image", selected);
-
-      try {
-        const res = await fetch(`${window.API_BASE}/ocr`, {
-          method: "POST",
-          body: form,
-        });
-        const body = await res.json().catch(() => ({}));
-
-        if (!res.ok) {
-          showError(body.error || `Scan failed (HTTP ${res.status}).`);
-          statusEl.textContent = "";
-          return;
-        }
-
-        document.getElementById("amount").textContent =
-          body.amount === null || body.amount === undefined
-            ? "Not found"
-            : `₹${body.amount.toFixed(2)}`;
-        document.getElementById("amountSource").textContent =
-          body.amount_source === "label"
-            ? "from a labelled total line"
-            : body.amount_source === "largest"
-            ? "largest value found (no total label)"
-            : "";
-        document.getElementById("category").textContent = body.category || "—";
-        document.getElementById("rawText").textContent =
-          (body.raw_text || "").trim() || "(no text detected)";
-
-        resultsEl.hidden = false;
-        statusEl.textContent = "Done";
-      } catch (err) {
-        showError(`Could not reach the API at ${window.API_BASE}.`);
-        statusEl.textContent = "";
-      } finally {
-        scanBtn.disabled = false;
-      }
-    });
-
-    checkHealth();
+    })();
   </script>
 </body>
 </html>

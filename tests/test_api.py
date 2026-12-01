@@ -150,6 +150,7 @@ def test_serves_frontend_index_at_root(client):
 
 def test_serves_frontend_static_assets(client):
     assert client.get("/analytics.html").status_code == 200
+    assert client.get("/scan.html").status_code == 200
     assert client.get("/style.css").status_code == 200
 
 

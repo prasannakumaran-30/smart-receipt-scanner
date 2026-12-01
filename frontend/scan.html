@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scan receipts &middot; Smart Receipt Scanner</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Smart Receipt Scanner</h1>
+    <nav>
+      <a href="index.html">Home</a>
+      <a href="scan.html" aria-current="page">Scan</a>
+      <a href="analytics.html">Analytics</a>
+    </nav>
+  </header>
+
+  <main>
+    <div id="offline" class="banner error" hidden></div>
+
+    <div class="card">
+      <h2>Upload receipts</h2>
+
+      <div id="dropzone" tabindex="0" role="button"
+           aria-label="Choose receipt images or drop them here">
+        <strong>Drop receipt images here</strong>
+        <span class="hint">or click to choose files &mdash; PNG, JPG, BMP, TIFF or WebP. Select more than one to scan a batch.</span>
+      </div>
+      <input type="file" id="receipt" accept="image/*" multiple hidden>
+
+      <div class="row" style="margin-top:1rem">
+        <button id="scan" disabled>Scan receipts</button>
+        <button id="reset" class="secondary" hidden>Clear</button>
+        <span id="status" class="hint"></span>
+      </div>
+    </div>
+
+    <div id="error" class="banner error" hidden></div>
+    <div id="summary" class="banner ok" hidden></div>
+
+    <div class="card" id="queueCard" hidden>
+      <h2>Receipts<span class="card-sub" id="queueCount"></span></h2>
+      <div class="queue" id="queue"></div>
+    </div>
+  </main>
+
+  <script src="config.js"></script>
+  <script>
+    const fileInput = document.getElementById("receipt");
+    const dropzone = document.getElementById("dropzone");
+    const scanBtn = document.getElementById("scan");
+    const resetBtn = document.getElementById("reset");
+    const statusEl = document.getElementById("status");
+    const errorEl = document.getElementById("error");
+    const offlineEl = document.getElementById("offline");
+    const summaryEl = document.getElementById("summary");
+    const queueCard = document.getElementById("queueCard");
+    const queueCount = document.getElementById("queueCount");
+    const queueEl = document.getElementById("queue");
+
+    // Each entry: { file, status: "pending"|"scanning"|"done"|"error", result, row }
+    let queue = [];
+
+    function showError(message) {
+      errorEl.textContent = message;
+      errorEl.hidden = false;
+    }
+    function clearError() {
+      errorEl.hidden = true;
+      errorEl.textContent = "";
+    }
+
+    async function checkHealth() {
+      try {
+        const res = await fetch(`${window.API_BASE}/health`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const body = await res.json();
+        if (!body.ocr_available) {
+          offlineEl.textContent =
+            "The server is running but Tesseract OCR was not found. " +
+            "Install Tesseract or set the TESSERACT_CMD environment variable.";
+          offlineEl.hidden = false;
+        }
+      } catch {
+        offlineEl.textContent =
+          `Cannot reach the API at ${window.API_BASE || "this server"}. Start the backend with ` +
+          `"python backend/app.py".`;
+        offlineEl.hidden = false;
+      }
+    }
+
+    function statusBadge(status) {
+      const span = document.createElement("span");
+      span.className = `queue-status ${status}`;
+      span.textContent = {
+        pending: "Waiting",
+        scanning: "Scanning…",
+        done: "Done",
+        error: "Failed",
+      }[status];
+      return span;
+    }
+
+    function renderQueue() {
+      queueEl.innerHTML = "";
+      queueCard.hidden = queue.length === 0;
+      queueCount.textContent = queue.length ? `${queue.length} selected` : "";
+
+      for (const entry of queue) {
+        const row = document.createElement("div");
+        row.className = "queue-row";
+
+        const thumb = document.createElement("img");
+        thumb.className = "queue-thumb";
+        thumb.src = entry.previewUrl;
+        thumb.alt = "";
+
+        const info = document.createElement("div");
+        info.className = "queue-info";
+        const name = document.createElement("div");
+        name.className = "queue-name";
+        name.textContent = entry.file.name;
+        info.appendChild(name);
+
+        if (entry.status === "done") {
+          const amount = entry.result.amount;
+          const detail = document.createElement("div");
+          detail.className = "queue-detail";
+          detail.textContent =
+            amount === null || amount === undefined
+              ? `No amount found · ${entry.result.category}`
+              : `₹${amount.toFixed(2)} · ${entry.result.category}`;
+          info.appendChild(detail);
+        } else if (entry.status === "error") {
+          const detail = document.createElement("div");
+          detail.className = "queue-detail queue-error";
+          detail.textContent = entry.error || "Scan failed";
+          info.appendChild(detail);
+        }
+
+        row.append(thumb, info, statusBadge(entry.status));
+        queueEl.appendChild(row);
+        entry.row = row;
+      }
+    }
+
+    function addFiles(fileList) {
+      const files = Array.from(fileList).filter((f) => {
+        if (!f.type.startsWith("image/")) {
+          showError(`Skipped "${f.name}" — not an image.`);
+          return false;
+        }
+        return true;
+      });
+      if (files.length === 0) return;
+      clearError();
+      summaryEl.hidden = true;
+
+      for (const file of files) {
+        queue.push({
+          file,
+          status: "pending",
+          previewUrl: URL.createObjectURL(file),
+        });
+      }
+      scanBtn.disabled = false;
+      resetBtn.hidden = false;
+      statusEl.textContent = `${queue.length} receipt${queue.length === 1 ? "" : "s"} ready`;
+      renderQueue();
+    }
+
+    dropzone.addEventListener("click", () => fileInput.click());
+    dropzone.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.click(); }
+    });
+    fileInput.addEventListener("change", () => addFiles(fileInput.files));
+
+    ["dragenter", "dragover"].forEach((evt) =>
+      dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropzone.classList.add("dragover");
+      })
+    );
+    ["dragleave", "drop"].forEach((evt) =>
+      dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropzone.classList.remove("dragover");
+      })
+    );
+    dropzone.addEventListener("drop", (e) => addFiles(e.dataTransfer.files));
+
+    resetBtn.addEventListener("click", () => {
+      queue = [];
+      fileInput.value = "";
+      scanBtn.disabled = true;
+      resetBtn.hidden = true;
+      statusEl.textContent = "";
+      summaryEl.hidden = true;
+      clearError();
+      renderQueue();
+    });
+
+    async function scanOne(entry) {
+      entry.status = "scanning";
+      renderQueue();
+
+      const form = new FormData();
+      form.append("image", entry.file);
+
+      try {
+        const res = await fetch(`${window.API_BASE}/ocr`, { method: "POST", body: form });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          entry.status = "error";
+          entry.error = body.error || `Scan failed (HTTP ${res.status})`;
+        } else {
+          entry.status = "done";
+          entry.result = body;
+        }
+      } catch {
+        entry.status = "error";
+        entry.error = "Could not reach the server";
+      }
+      renderQueue();
+    }
+
+    scanBtn.addEventListener("click", async () => {
+      clearError();
+      summaryEl.hidden = true;
+      scanBtn.disabled = true;
+      resetBtn.hidden = true;
+
+      const pending = queue.filter((e) => e.status === "pending" || e.status === "error");
+      let done = 0;
+      for (const entry of pending) {
+        done += 1;
+        statusEl.innerHTML = `<span class="spinner"></span> Scanning ${done} of ${pending.length}…`;
+        // Sequential, not parallel: a shared OCR process and a single JSON
+        // data file behind the API means concurrent requests would just
+        // queue up anyway, and this keeps progress legible per file.
+        await scanOne(entry);
+      }
+
+      statusEl.textContent = "";
+      resetBtn.hidden = false;
+
+      const succeeded = queue.filter((e) => e.status === "done" && e.result.amount != null).length;
+      const noAmount = queue.filter((e) => e.status === "done" && e.result.amount == null).length;
+      const failed = queue.filter((e) => e.status === "error").length;
+
+      const parts = [`${succeeded} of ${queue.length} scanned with an amount`];
+      if (noAmount) parts.push(`${noAmount} had no readable amount`);
+      if (failed) parts.push(`${failed} failed`);
+      summaryEl.textContent = parts.join(" · ") + ". ";
+      if (succeeded > 0) {
+        const link = document.createElement("a");
+        link.href = "analytics.html";
+        link.textContent = "View analytics";
+        summaryEl.appendChild(link);
+      }
+      summaryEl.className = failed > 0 || noAmount > 0 ? "banner error" : "banner ok";
+      summaryEl.hidden = false;
+    });
+
+    checkHealth();
+  </script>
+</body>
+</html>
