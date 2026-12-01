@@ -41,24 +41,31 @@ def test_series_palette_has_all_eight_slots(css):
         assert f"--series-{i}:" in css, f"--series-{i} is missing"
 
 
-def test_aggregate_marks_do_not_use_a_category_colour(css):
-    """Daily-spend bars and the size histogram are totals, not categories.
+def test_accent_is_not_a_category_colour(css):
+    """The accent must never equal a series hue.
 
-    They used to be --accent, which measures ~5 dE from --series-1 (Food)
-    -- far below the 15 dE floor -- so a reader glancing between cards
-    read the blue bars as Food. They must stay on the neutral.
+    In the previous dark theme the UI accent sat ~5 dE from series-1
+    (Food) for normal vision -- far below the 15 dE floor -- so chart
+    bars painted with it read as that category. The current accent is
+    measured at 20.3 dE from the nearest series hue; this test guards
+    the cheap half of that, which is that the two tokens never collapse
+    onto the same value in either colour scheme.
     """
-    bar_rule = re.search(r"\.timechart \.bar \{(.*?)\}", css, re.S)
-    assert bar_rule, "could not find the .timechart .bar rule"
-    assert "var(--aggregate)" in bar_rule.group(1), (
-        "aggregate chart bars must use --aggregate, not a series or accent colour"
-    )
+    for block in re.findall(r":root\s*\{(.*?)\n\s*\}", css, re.S):
+        accent = re.search(r"--accent:\s*(#[0-9a-fA-F]{3,8})", block)
+        if not accent:
+            continue
+        series = re.findall(r"--series-\d:\s*(#[0-9a-fA-F]{3,8})", block)
+        assert series, "a :root block defines --accent but no series ramp"
+        assert accent.group(1).lower() not in [c.lower() for c in series], (
+            f"--accent {accent.group(1)} is also a series colour"
+        )
 
 
-def test_border_tiers_are_both_defined(css):
-    """--border is decorative; --border-strong carries meaning at 3:1+."""
-    assert "--border:" in css
-    assert "--border-strong:" in css
+def test_rule_tiers_are_both_defined(css):
+    """--rule is a decorative hairline; --rule-strong carries meaning."""
+    assert "--rule:" in css
+    assert "--rule-strong:" in css
 
 
 # --- Focus visibility ---------------------------------------------------
@@ -69,8 +76,17 @@ def test_focus_visible_style_exists(css):
     assert "--focus" in css, "focus ring should use the --focus token"
 
 
-def test_dropzone_has_its_own_focus_style(css):
-    assert "#dropzone:focus-visible" in css
+def test_focus_rule_covers_tabindex_elements(css):
+    """The dropzone is a div with tabindex, not a button.
+
+    It gets its ring from the shared :focus-visible rule rather than a
+    selector of its own, so that rule has to keep matching [tabindex].
+    """
+    rule = re.search(r":where\(([^)]*)\):focus-visible", css)
+    assert rule, "no shared :focus-visible rule"
+    assert "[tabindex]" in rule.group(1), (
+        "the shared focus rule must match [tabindex] or the dropzone loses its ring"
+    )
 
 
 # --- Per-page structure -------------------------------------------------
@@ -141,7 +157,7 @@ def test_analytics_has_both_empty_states():
 def test_analytics_has_skeleton_placeholders():
     html = read("analytics.html")
     assert 'id="skeleton"' in html
-    assert "skel-chart" in html
+    assert "skel-plot" in html
 
 
 def test_scan_page_has_a_live_region_and_progress_bar():
@@ -172,3 +188,71 @@ def test_no_chartjs_reference_remains():
     """The charts are hand-built SVG; a stale CDN tag would be dead weight."""
     for page in PAGES:
         assert "chart.js" not in read(page).lower()
+
+
+# --- Redesign invariants -------------------------------------------------
+
+
+def test_fonts_are_vendored_not_fetched_from_a_cdn(css):
+    """The app's pitch is that nothing leaves your machine.
+
+    A webfont pulled from a CDN at page load quietly breaks that, and
+    breaks the page entirely when offline.
+    """
+    assert "fonts.googleapis.com" not in css
+    assert "fonts.gstatic.com" not in css
+    for page in PAGES:
+        html = read(page)
+        assert "fonts.googleapis.com" not in html
+        assert "fonts.gstatic.com" not in html
+
+    faces = re.findall(r'src:\s*url\("([^"]+)"\)', css)
+    assert faces, "no @font-face src found"
+    for src in faces:
+        assert src.startswith("fonts/"), f"font not served locally: {src}"
+        assert os.path.isfile(os.path.join(FRONTEND, src)), f"missing font file: {src}"
+
+
+def test_both_colour_schemes_define_a_full_series_ramp(css):
+    """Dark is a chosen palette, not an inversion, so it needs its own
+    eight validated slots rather than filters over the light ones."""
+    blocks = re.findall(r":root\s*\{(.*?)\n\s*\}", css, re.S)
+    ramps = [b for b in blocks if "--series-1:" in b]
+    assert len(ramps) == 2, f"expected a light and a dark ramp, found {len(ramps)}"
+    for ramp in ramps:
+        found = re.findall(r"--series-(\d):", ramp)
+        assert sorted(found) == [str(i) for i in range(1, 9)]
+    assert "prefers-color-scheme: dark" in css
+
+    # An auto-inverted dark mode is the shortcut this is meant to rule out.
+    assert "filter: invert" not in css.replace(" ", "")
+
+
+def test_no_rounded_corners_on_controls(css):
+    """Uniform border-radius on everything is the card-kit signature this
+    design deliberately drops; the page should read as printed."""
+    button_rule = re.search(r"\nbutton, \.button \{(.*?)\}", css, re.S)
+    assert button_rule, "could not find the button rule"
+    assert "border-radius: 0" in button_rule.group(1)
+
+
+def test_category_select_offers_every_category():
+    """An earlier version skipped Others in the edit dropdown, so a
+    record could never be moved back to it by hand."""
+    html = read("analytics.html")
+    loop = re.search(r"for \(const c of ([^)]+)\) \{", html)
+    assert loop, "could not find the category option loop"
+    assert loop.group(1).strip() == "CATEGORIES", (
+        "the edit dropdown must iterate the full CATEGORIES list"
+    )
+
+
+def test_line_items_close_with_a_ruled_total():
+    """The receipt structure is the design; the closing total is the part
+    that makes it read as one."""
+    html = read("analytics.html")
+    assert 'id="itemsTotal"' in html
+    css_text = read("style.css")
+    total_rule = re.search(r"\.ledger-total \{(.*?)\}", css_text, re.S)
+    assert total_rule, "no .ledger-total rule"
+    assert "double" in total_rule.group(1), "the closing total should carry a double rule"

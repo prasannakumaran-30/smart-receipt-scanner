@@ -70,12 +70,16 @@ backend/
   store.py         atomic JSON record of processed receipts
 frontend/
   index.html       landing page
-  scan.html        scan page (batch drag-and-drop upload, preview, results)
-  analytics.html   dashboard: trend, running total, category split,
-                   receipt-size distribution, and an editable receipts table
+  scan.html        batch drag-and-drop upload, per-file progress, results
+  analytics.html   the ledger: summary figures, category line items with a
+                   ruled total, spend-per-day and running-total charts,
+                   receipt-size distribution and spread, editable table
   config.js        shared API base URL
-  style.css        shared styles
-tests/             pytest suite (80 tests, +4 real-OCR tests run when
+  style.css        shared styles, light and dark
+  fonts/           IBM Plex Mono + Instrument Sans, self-hosted
+scripts/
+  audit_a11y.mjs   axe-core accessibility audit (needs Node + Chrome)
+tests/             pytest suite (107 tests, +4 real-OCR tests run when
                    Tesseract is installed)
 benchmark/         SROIE accuracy benchmark + results
 notebooks/         LayoutLMv3 comparison (run on free Colab GPU)
@@ -161,9 +165,18 @@ pip install -r backend/requirements-dev.txt
 pytest
 ```
 
-59 tests covering amount parsing, categorization, the JSON store, and every
-API route. Five run the full pipeline through a real Tesseract install on a
-generated receipt image; they skip automatically if Tesseract is missing.
+111 tests covering amount parsing, categorization, the JSON store, every
+API route, and the frontend's colour tokens, focus styles and page
+structure. Four run the full pipeline through a real Tesseract install on a
+generated receipt image and skip automatically if Tesseract is missing.
+
+Accessibility is checked separately against a real browser:
+
+```bash
+npm install axe-core puppeteer-core
+python backend/app.py &
+node scripts/audit_a11y.mjs
+```
 
 ## Privacy
 

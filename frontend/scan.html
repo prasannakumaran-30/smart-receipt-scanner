@@ -8,8 +8,9 @@
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
-  <header>
-    <h1>Smart Receipt Scanner</h1>
+
+  <header class="masthead">
+    <p class="wordmark"><a href="index.html">Smart Receipt Scanner</a></p>
     <nav>
       <a href="index.html">Home</a>
       <a href="scan.html" aria-current="page">Scan</a>
@@ -17,22 +18,28 @@
     </nav>
   </header>
 
-  <main id="main">
+  <main id="main" class="narrow">
     <div id="offline" class="banner error" hidden></div>
 
-    <div class="card">
-      <h2>Upload receipts</h2>
+    <section class="section">
+      <div class="section-head">
+        <h1>Add receipts</h1>
+        <span class="section-note">images are read locally and then discarded</span>
+      </div>
 
       <div id="dropzone" tabindex="0" role="button" aria-describedby="dropzoneHint">
         <strong>Drop receipt images here</strong>
-        <span class="hint" id="dropzoneHint">or click to choose files &mdash; PNG, JPG, BMP, TIFF or WebP. Select more than one to scan a batch.</span>
+        <span class="hint" id="dropzoneHint">
+          or click to choose files &mdash; PNG, JPG, BMP, TIFF or WebP.
+          Pick more than one to scan a batch.
+        </span>
       </div>
       <input type="file" id="receipt" accept="image/*" multiple hidden>
 
-      <div class="row" style="margin-top:1rem">
+      <div class="controls">
         <button id="scan" disabled>Scan receipts</button>
-        <button id="reset" class="secondary" hidden>Clear</button>
-        <span id="status" class="hint"></span>
+        <button id="reset" class="ghost" hidden>Clear</button>
+        <span id="status" class="status"></span>
       </div>
 
       <div class="progress" id="progress" hidden>
@@ -48,18 +55,21 @@
         </div>
       </div>
 
-      <!-- Progress is announced here rather than on the visible text, so a
-           screen reader hears each step without the text being read twice. -->
+      <!-- Progress is announced here rather than on the visible text, so
+           a screen reader hears each step without reading it twice. -->
       <p class="sr-only" role="status" aria-live="polite" id="live"></p>
-    </div>
+    </section>
 
     <div id="error" class="banner error" hidden></div>
     <div id="summary" class="banner ok" hidden></div>
 
-    <div class="card" id="queueCard" hidden>
-      <h2>Receipts<span class="card-sub" id="queueCount"></span></h2>
-      <div class="queue" id="queue"></div>
-    </div>
+    <section class="section" id="queueCard" hidden>
+      <div class="section-head">
+        <h2>Queue</h2>
+        <span class="section-note" id="queueCount"></span>
+      </div>
+      <div id="queue"></div>
+    </section>
   </main>
 
   <script src="config.js"></script>
@@ -83,12 +93,47 @@
     const tallyErr = document.getElementById("tallyErr");
     const liveEl = document.getElementById("live");
 
-    function announce(message) {
-      liveEl.textContent = message;
+    // Each entry: { file, status: pending|scanning|done|error, previewUrl, result?, error? }
+    let queue = [];
+
+    const announce = (message) => { liveEl.textContent = message; };
+
+    function showError(message) {
+      errorEl.textContent = message;
+      errorEl.hidden = false;
+    }
+    function clearError() {
+      errorEl.hidden = true;
+      errorEl.textContent = "";
+    }
+
+    function money(n) {
+      return `₹${Number(n || 0).toLocaleString("en-IN", {
+        minimumFractionDigits: 2, maximumFractionDigits: 2,
+      })}`;
+    }
+
+    async function checkHealth() {
+      try {
+        const res = await fetch(`${window.API_BASE}/health`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const body = await res.json();
+        if (!body.ocr_available) {
+          offlineEl.textContent =
+            "The server is running but Tesseract OCR was not found. " +
+            "Install Tesseract or set the TESSERACT_CMD environment variable.";
+          offlineEl.hidden = false;
+        }
+      } catch {
+        offlineEl.textContent =
+          `Cannot reach the API at ${window.API_BASE || "this server"}. ` +
+          `Start the backend with "python backend/app.py".`;
+        offlineEl.hidden = false;
+      }
     }
 
     // Live tally while a batch runs, so the numbers climb as it goes
-    // instead of appearing all at once in the closing banner.
+    // rather than appearing all at once in the closing banner.
     function updateProgress(done, total) {
       const pct = total ? Math.round((done / total) * 100) : 0;
       progressEl.hidden = total === 0;
@@ -106,38 +151,7 @@
       const problems = [];
       if (noAmount) problems.push(`${noAmount} no amount`);
       if (failed) problems.push(`${failed} failed`);
-      tallyErr.textContent = problems.join(" · ");
-    }
-
-    // Each entry: { file, status: "pending"|"scanning"|"done"|"error", result, row }
-    let queue = [];
-
-    function showError(message) {
-      errorEl.textContent = message;
-      errorEl.hidden = false;
-    }
-    function clearError() {
-      errorEl.hidden = true;
-      errorEl.textContent = "";
-    }
-
-    async function checkHealth() {
-      try {
-        const res = await fetch(`${window.API_BASE}/health`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const body = await res.json();
-        if (!body.ocr_available) {
-          offlineEl.textContent =
-            "The server is running but Tesseract OCR was not found. " +
-            "Install Tesseract or set the TESSERACT_CMD environment variable.";
-          offlineEl.hidden = false;
-        }
-      } catch {
-        offlineEl.textContent =
-          `Cannot reach the API at ${window.API_BASE || "this server"}. Start the backend with ` +
-          `"python backend/app.py".`;
-        offlineEl.hidden = false;
-      }
+      tallyErr.textContent = problems.join(", ");
     }
 
     function statusBadge(status) {
@@ -145,7 +159,7 @@
       span.className = `queue-status ${status}`;
       span.textContent = {
         pending: "Waiting",
-        scanning: "Scanning…",
+        scanning: "Scanning",
         done: "Done",
         error: "Failed",
       }[status];
@@ -155,7 +169,9 @@
     function renderQueue() {
       queueEl.innerHTML = "";
       queueCard.hidden = queue.length === 0;
-      queueCount.textContent = queue.length ? `${queue.length} selected` : "";
+      queueCount.textContent = queue.length
+        ? `${queue.length} file${queue.length === 1 ? "" : "s"}`
+        : "";
 
       for (const entry of queue) {
         const row = document.createElement("div");
@@ -177,10 +193,9 @@
           const amount = entry.result.amount;
           const detail = document.createElement("div");
           detail.className = "queue-detail";
-          detail.textContent =
-            amount === null || amount === undefined
-              ? `No amount found · ${entry.result.category}`
-              : `₹${amount.toFixed(2)} · ${entry.result.category}`;
+          detail.textContent = amount == null
+            ? `No amount found, filed under ${entry.result.category}`
+            : `${money(amount)} · ${entry.result.category}`;
           info.appendChild(detail);
         } else if (entry.status === "error") {
           const detail = document.createElement("div");
@@ -195,7 +210,6 @@
           entry.justDone = false;
         }
         queueEl.appendChild(row);
-        entry.row = row;
       }
     }
 
@@ -212,15 +226,11 @@
       summaryEl.hidden = true;
 
       for (const file of files) {
-        queue.push({
-          file,
-          status: "pending",
-          previewUrl: URL.createObjectURL(file),
-        });
+        queue.push({ file, status: "pending", previewUrl: URL.createObjectURL(file) });
       }
       scanBtn.disabled = false;
       resetBtn.hidden = false;
-      statusEl.textContent = `${queue.length} receipt${queue.length === 1 ? "" : "s"} ready`;
+      statusEl.textContent = `${queue.length} ready`;
       renderQueue();
     }
 
@@ -295,10 +305,10 @@
       announce(`Scanning ${pending.length} receipt${pending.length === 1 ? "" : "s"}.`);
 
       for (const entry of pending) {
-        statusEl.innerHTML = `<span class="spinner"></span> Scanning ${done + 1} of ${pending.length}…`;
-        // Sequential, not parallel: a shared OCR process and a single JSON
-        // data file behind the API means concurrent requests would just
-        // queue up anyway, and this keeps progress legible per file.
+        statusEl.innerHTML = `<span class="spinner"></span>Scanning ${done + 1} of ${pending.length}`;
+        // Sequential, not parallel: one OCR process and one JSON file
+        // behind the API means concurrent requests would queue anyway,
+        // and this keeps per-file progress legible.
         await scanOne(entry);
         done += 1;
         updateProgress(done, pending.length);
@@ -315,11 +325,12 @@
       const parts = [`${succeeded} of ${queue.length} scanned with an amount`];
       if (noAmount) parts.push(`${noAmount} had no readable amount`);
       if (failed) parts.push(`${failed} failed`);
-      summaryEl.textContent = parts.join(" · ") + ". ";
+
+      summaryEl.textContent = parts.join(", ") + ". ";
       if (succeeded > 0) {
         const link = document.createElement("a");
         link.href = "analytics.html";
-        link.textContent = "View analytics";
+        link.textContent = "Open the ledger";
         summaryEl.appendChild(link);
       }
       summaryEl.className = failed > 0 || noAmount > 0 ? "banner error" : "banner ok";

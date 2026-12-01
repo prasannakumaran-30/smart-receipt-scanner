@@ -8,8 +8,9 @@
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
-  <header>
-    <h1>Smart Receipt Scanner</h1>
+
+  <header class="masthead">
+    <p class="wordmark"><a href="index.html">Smart Receipt Scanner</a></p>
     <nav>
       <a href="index.html" aria-current="page">Home</a>
       <a href="scan.html">Scan</a>
@@ -17,31 +18,35 @@
     </nav>
   </header>
 
-  <main class="hero-main" id="main">
+  <main id="main">
     <section class="hero">
       <div class="hero-copy">
-        <h2 class="hero-title">A photo of a receipt in.<br>A spending picture out.</h2>
+        <h1 class="hero-title">A photo of a receipt in.<br>A spending picture out.</h1>
         <p class="hero-sub">
-          Drop in a photo. It reads the total, works out what it's for, and
-          keeps a running picture of where the money's going &mdash; so the
-          only typing left is fixing the odd one it gets wrong.
+          Drop in a photo. It reads the total, works out what the money went
+          on, and keeps a running record &mdash; so the only typing left is
+          fixing the odd one it gets wrong.
         </p>
-        <div class="row hero-actions">
-          <a href="scan.html" class="button-link">Scan a receipt</a>
-          <a href="analytics.html" class="button-link secondary">View analytics</a>
+        <div class="hero-actions">
+          <a href="scan.html" class="button">Scan a receipt</a>
+          <a href="analytics.html" class="button ghost">View the ledger</a>
         </div>
         <p class="hero-stat" id="heroStat">
           Benchmarked at 61% exact-match accuracy against 626 real receipts.
         </p>
       </div>
 
+      <!-- The product's actual mechanism, dramatised once: a scan head
+           passes down the receipt and the printing resolves behind it.
+           One orchestrated moment on load rather than motion scattered
+           across the page. -->
       <div class="hero-art" aria-hidden="true">
         <svg viewBox="0 0 320 360" class="receipt-svg">
           <defs>
             <linearGradient id="beamGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#4f9cf9" stop-opacity="0"/>
-              <stop offset="50%" stop-color="#4f9cf9" stop-opacity="0.9"/>
-              <stop offset="100%" stop-color="#4f9cf9" stop-opacity="0"/>
+              <stop offset="0%" stop-color="#15467a" stop-opacity="0"/>
+              <stop offset="50%" stop-color="#15467a" stop-opacity="0.55"/>
+              <stop offset="100%" stop-color="#15467a" stop-opacity="0"/>
             </linearGradient>
           </defs>
 
@@ -50,48 +55,47 @@
             270,330 250,338 230,330 210,338 190,330 170,338 150,330 130,338 110,330 90,338 70,330 50,338 30,330
           "/>
 
-          <!-- Ghost text lines that resolve as the beam passes -->
-          <rect class="r-line" x="55" y="48" width="150" height="8" rx="4" style="--d:0.05s"/>
-          <rect class="r-line" x="55" y="68" width="100" height="8" rx="4" style="--d:0.12s"/>
+          <rect class="r-line" x="55" y="48" width="150" height="8" style="--d:0.05s"/>
+          <rect class="r-line" x="55" y="68" width="100" height="8" style="--d:0.12s"/>
 
-          <rect class="r-line" x="55" y="104" width="190" height="6" rx="3" style="--d:0.28s"/>
-          <rect class="r-line" x="55" y="120" width="130" height="6" rx="3" style="--d:0.33s"/>
-          <rect class="r-line" x="55" y="136" width="160" height="6" rx="3" style="--d:0.38s"/>
-          <rect class="r-line" x="55" y="152" width="110" height="6" rx="3" style="--d:0.43s"/>
-          <rect class="r-line" x="55" y="168" width="170" height="6" rx="3" style="--d:0.48s"/>
-          <rect class="r-line" x="55" y="184" width="140" height="6" rx="3" style="--d:0.53s"/>
-          <rect class="r-line" x="55" y="200" width="155" height="6" rx="3" style="--d:0.58s"/>
-          <rect class="r-line" x="55" y="216" width="120" height="6" rx="3" style="--d:0.63s"/>
+          <rect class="r-line" x="55" y="104" width="190" height="6" style="--d:0.28s"/>
+          <rect class="r-line" x="55" y="120" width="130" height="6" style="--d:0.33s"/>
+          <rect class="r-line" x="55" y="136" width="160" height="6" style="--d:0.38s"/>
+          <rect class="r-line" x="55" y="152" width="110" height="6" style="--d:0.43s"/>
+          <rect class="r-line" x="55" y="168" width="170" height="6" style="--d:0.48s"/>
+          <rect class="r-line" x="55" y="184" width="140" height="6" style="--d:0.53s"/>
+          <rect class="r-line" x="55" y="200" width="155" height="6" style="--d:0.58s"/>
+          <rect class="r-line" x="55" y="216" width="120" height="6" style="--d:0.63s"/>
 
-          <rect class="r-total-bg" x="48" y="250" width="200" height="34" rx="6"/>
-          <rect class="r-line r-total-label" x="60" y="260" width="60" height="8" rx="4" style="--d:0.78s"/>
-          <text class="r-total-value" x="236" y="272" text-anchor="end" style="--d:0.95s">&#8377;847.50</text>
+          <rect class="r-total-bg" x="48" y="250" width="200" height="34"/>
+          <rect class="r-line r-total-label" x="60" y="261" width="58" height="8" style="--d:0.78s"/>
+          <text class="r-total-value" x="236" y="273" text-anchor="end" style="--d:0.95s">&#8377;847.50</text>
 
           <rect class="scan-beam" x="24" y="0" width="252" height="26" fill="url(#beamGrad)"/>
         </svg>
       </div>
     </section>
 
-    <section class="hero-footnotes">
-      <div class="footnote">
-        <div class="footnote-value">7</div>
-        <div class="footnote-label">spending categories, assigned automatically</div>
+    <section class="facts">
+      <div class="fact">
+        <div class="fact-value">7 categories</div>
+        <div class="fact-label">assigned from the text on the receipt, no setup</div>
       </div>
-      <div class="footnote">
-        <div class="footnote-value">&lt; 2s</div>
-        <div class="footnote-label">per receipt, run locally &mdash; nothing leaves your machine</div>
+      <div class="fact">
+        <div class="fact-value">Under 2s</div>
+        <div class="fact-label">per receipt, processed on your own machine</div>
       </div>
-      <div class="footnote">
-        <div class="footnote-value">1 click</div>
-        <div class="footnote-label">to correct a wrong amount or category later</div>
+      <div class="fact">
+        <div class="fact-value">One click</div>
+        <div class="fact-label">to fix an amount or category it got wrong</div>
       </div>
     </section>
   </main>
 
   <script src="config.js"></script>
   <script>
-    // Swap the benchmark line for the user's own numbers once there's real
-    // data to show -- the static claim is a fallback for a fresh install.
+    // Swap the benchmark line for the user's own numbers once there is
+    // real data; the static claim is the fallback for a fresh install.
     (async () => {
       try {
         const res = await fetch(`${window.API_BASE}/analytics`);
@@ -99,9 +103,9 @@
         const data = await res.json();
         if (data.count > 0) {
           // /analytics counts only receipts it could read an amount from,
-          // so the copy says "with a readable total" rather than implying
-          // it's every receipt on file -- the table on the analytics page
-          // will show more than this if any scans came back without one.
+          // so this says so rather than implying it is every receipt on
+          // file -- the ledger will list more if any scans came back
+          // without one.
           const total = Number(data.total_sum).toLocaleString("en-IN", {
             minimumFractionDigits: 2, maximumFractionDigits: 2,
           });
@@ -110,7 +114,7 @@
             `receipt${data.count === 1 ? "" : "s"} with a readable total.`;
         }
       } catch {
-        // Offline or API not running yet -- the fallback copy already covers this.
+        // Offline or the API is not up yet; the fallback copy covers it.
       }
     })();
   </script>
