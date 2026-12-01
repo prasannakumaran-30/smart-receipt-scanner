@@ -30,6 +30,30 @@ Categorization in `backend/categorize.py` matches on word boundaries rather
 than substrings. Substring matching misfires: `"mart"` is inside `"smart"`, so
 a *Smart TV* receipt used to be filed under Groceries.
 
+## Why page segmentation mode matters
+
+Receipts put the label on the left and the amount on the right, often with a
+wide gap. Tesseract's default mode (`--psm 3`, fully automatic) reads such a
+page **column-wise** -- every label first, then every amount:
+
+```
+TOTAL          <- labels
+CASH
+CHANGE
+7.00           <- then amounts
+10.00
+3.00
+```
+
+`TOTAL` and `7.00` land on different lines, so no line-based parser can pair
+them and the total is missed. This app defaults to `--psm 4`, "a single column
+of text of variable sizes", which is what a receipt actually is, and keeps each
+label beside its amount.
+
+This is a large improvement, not a guarantee. A receipt with very wide gaps and
+no full-width header line can still be split column-wise. If a total is missed
+on a particular receipt, try `TESSERACT_PSM=6`.
+
 ## Project layout
 
 ```
@@ -45,7 +69,7 @@ frontend/
   analytics.html   totals and spending-by-category chart
   config.js        shared API base URL
   style.css        shared styles
-tests/             pytest suite (57 tests)
+tests/             pytest suite (59 tests)
 docs/              SRS, design, testing and report documents
 ```
 
@@ -88,6 +112,7 @@ All optional, all environment variables:
 | `FLASK_DEBUG` | `0` | Set `1` for debug mode |
 | `MAX_UPLOAD_BYTES` | `10485760` | Upload size limit (10 MB) |
 | `CORS_ORIGINS` | `*` | Comma-separated allowed origins |
+| `TESSERACT_PSM` | `4` | Page segmentation mode (see below) |
 | `DATA_FILE` | `backend/data.json` | Where processed receipts are recorded |
 
 ## API
@@ -124,8 +149,8 @@ pip install -r backend/requirements-dev.txt
 pytest
 ```
 
-57 tests covering amount parsing, categorization, the JSON store, and every
-API route. Three run the full pipeline through a real Tesseract install on a
+59 tests covering amount parsing, categorization, the JSON store, and every
+API route. Five run the full pipeline through a real Tesseract install on a
 generated receipt image; they skip automatically if Tesseract is missing.
 
 ## Privacy
@@ -139,5 +164,8 @@ category and original filename are recorded.
 - Categories are keyword rules, not a trained classifier, so an unrecognized
   merchant falls to `Others`.
 - OCR quality drives everything; a blurred or skewed photo may yield no total.
+- Very wide label-to-amount gaps with no header line can still be read
+  column-wise by Tesseract, which hides the total. See the page segmentation
+  section above.
 - The JSON store is single-process and has no auth. It suits a local demo, not
   concurrent users.

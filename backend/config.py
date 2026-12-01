@@ -53,3 +53,14 @@ DATA_FILE = os.environ.get(
 
 # Comma-separated list of allowed CORS origins, or "*" for any.
 CORS_ORIGINS = os.environ.get("CORS_ORIGINS", "*")
+
+# Tesseract page segmentation mode.
+#
+# pytesseract defaults to psm 3 (fully automatic page segmentation), which on a
+# receipt with wide gaps between the label and the amount reads the page
+# COLUMN-wise: every label first, then every amount. "TOTAL" and "7.00" end up
+# on different lines and cannot be paired, so the total is missed entirely.
+#
+# psm 4 means "a single column of text of variable sizes" -- exactly what a
+# receipt is -- and keeps each label with its amount on one line.
+TESSERACT_PSM = os.environ.get("TESSERACT_PSM", "4")

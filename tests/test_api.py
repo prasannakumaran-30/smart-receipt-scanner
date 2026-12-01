@@ -183,3 +183,40 @@ def test_end_to_end_blank_image_finds_no_amount(client, blank_image):
     body = response.get_json()
     assert body["amount"] is None
     assert body["category"] == "Others"
+
+
+# --- Regression: wide label/amount gaps must not be read column-wise -----
+@needs_ocr
+@pytest.mark.ocr
+def test_wide_column_receipt_still_pairs_label_with_amount(client, receipt_image):
+    """Receipts with a wide gap between label and amount.
+
+    Tesseract's default psm 3 reads these COLUMN-wise -- every label first,
+    then every amount -- so "TOTAL" and "7.00" land on separate lines and the
+    total is missed. config.TESSERACT_PSM defaults to 4 to prevent this.
+    """
+    wide = [
+        "GREEN GROCERY MART",
+        "Milk            3.49",
+        "Bread           2.99",
+        "SUBTOTAL        6.48",
+        "TAX             0.52",
+        "TOTAL           7.00",
+        "CASH           10.00",
+        "CHANGE          3.00",
+    ]
+    path = receipt_image(wide, width=640)
+    with open(path, "rb") as fh:
+        data = {"image": (io.BytesIO(fh.read()), "wide.png")}
+    body = client.post("/ocr", data=data, content_type="multipart/form-data").get_json()
+
+    assert body["amount"] == 7.00, f"got {body['amount']} from: {body['raw_text']!r}"
+    assert body["amount_source"] == "label"
+
+
+@needs_ocr
+@pytest.mark.ocr
+def test_default_psm_is_four_not_three():
+    """Guard the setting itself -- psm 3 silently breaks wide receipts."""
+    import config
+    assert config.TESSERACT_PSM == "4"

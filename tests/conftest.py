@@ -60,10 +60,10 @@ def receipt_image(tmp_path):
     """A rendered receipt whose total is deliberately NOT the last number."""
     font = _receipt_font()
 
-    def _make(lines, name="receipt.png"):
+    def _make(lines, name="receipt.png", width=560):
         line_height = 42 if font else 28
         height = 40 + line_height * len(lines)
-        img = Image.new("RGB", (560, height), "white")
+        img = Image.new("RGB", (width, height), "white")
         draw = ImageDraw.Draw(img)
         y = 20
         for line in lines:

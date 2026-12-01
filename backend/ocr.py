@@ -44,8 +44,12 @@ def is_available():
         return False
 
 
-def image_to_text(image_path):
+def image_to_text(image_path, psm=None):
     """OCR an image file and return the raw text.
+
+    `psm` overrides the configured page segmentation mode. See
+    config.TESSERACT_PSM for why the default is 4 rather than Tesseract's own
+    default of 3.
 
     Raises InvalidImage for unreadable files and OcrUnavailable when
     Tesseract itself is missing or broken.
@@ -53,10 +57,12 @@ def image_to_text(image_path):
     if not _configured:
         configure()
 
+    mode = psm if psm is not None else config.TESSERACT_PSM
+
     try:
         with Image.open(image_path) as img:
             img.load()
-            return pytesseract.image_to_string(img)
+            return pytesseract.image_to_string(img, config=f"--psm {mode}")
     except (UnidentifiedImageError, OSError) as exc:
         raise InvalidImage(f"not a readable image: {exc}") from exc
     except pytesseract.TesseractNotFoundError as exc:
