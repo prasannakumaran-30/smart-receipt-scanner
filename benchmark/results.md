@@ -88,3 +88,73 @@ python -I benchmark/score.py cache_psm6.json --show-failures 10
 
 Phase 1 is separated from phase 2 deliberately: OCR dominates the runtime, so
 caching it makes parser iteration fast enough to actually experiment.
+
+---
+
+# Preprocessing experiment (negative result)
+
+**Question:** 108 of 626 receipts fail because OCR never emits the true
+figure. Can standard image preprocessing recover them?
+
+**Answer: no.** Nine variants were measured; none beat the shipped pipeline
+at the 5% level, and one was significantly worse. **No preprocessing was
+added to the app as a result.**
+
+## Method
+
+Each variant re-OCRs all 626 receipts at psm 6, then the same parser scores
+the output. Because every variant runs on the *same* receipts, variants are
+compared with a **paired McNemar test** rather than by eyeballing accuracy —
+on 625 samples one standard error is about 2pp, so a 1–2pp gap is noise.
+`fixed` counts receipts the variant got right that the baseline got wrong;
+`broke` counts the reverse.
+
+## Results
+
+Baseline: shipped pipeline (PIL load, psm 6) — **55.4%**, 1 SE = 2.0pp.
+
+| Variant | Accuracy | Δ | fixed | broke | p | Verdict |
+|---|---:|---:|---:|---:|---:|---|
+| `none` (cv2 load) | 57.3% | +1.9pp | 37 | 25 | 0.162 | no real difference |
+| `gray` | 56.5% | +1.1pp | 34 | 27 | 0.443 | no real difference |
+| `upscale_otsu` | 55.5% | +0.2pp | 57 | 56 | 1.000 | no real difference |
+| `adaptive` | 55.8% | +0.5pp | 68 | 65 | 0.862 | no real difference |
+| `upscale2` | 53.9% | −1.4pp | 44 | 53 | 0.417 | no real difference |
+| `otsu` | 52.8% | −2.6pp | 43 | 59 | 0.137 | no real difference |
+| `deskew_otsu` | 52.3% | −3.0pp | 45 | 64 | 0.084 | no real difference |
+| `upscale_denoise_otsu` | 53.4% | −1.9pp | 60 | 72 | 0.338 | no real difference |
+| `denoise_otsu` | 49.8% | −5.6pp | 63 | 98 | **0.007** | **worse** |
+
+## Reading it
+
+**Preprocessing shuffles which receipts work; it does not improve the total.**
+`adaptive` is the clearest case: it fixed 68 receipts and broke 65, for a net
+change of nothing. High churn, zero gain. Several variants look mildly
+positive or negative, but none survives a paired test.
+
+This is the expected outcome in hindsight. Tesseract 5 is LSTM-based and does
+its own binarization and normalization internally; the advice to threshold,
+denoise and deskew dates from Tesseract 3's pattern-matching era. Aggressive
+binarization destroys information the LSTM would have used, which is why
+`denoise_otsu` — the most aggressive variant — is the only significantly
+*worse* result.
+
+## Consequence
+
+The 108 OCR-ceiling receipts are not reachable with classic preprocessing. The
+remaining headroom splits into:
+
+- **~27pp** available to better parsing rules (the true value is in the OCR
+  text but the wrong line is chosen, or the line carries no label).
+- **~17pp** that needs a fundamentally different reader — a layout-aware
+  model such as LayoutLMv3 or Donut, which consumes the image and its
+  geometry rather than a flat string.
+
+## Reproducing
+
+```bash
+python benchmark/ocr_prep.py /path/to/SROIE/data adaptive prep_adaptive.json 6
+python -I benchmark/compare.py cache_psm6.json prep_adaptive.json
+```
+
+`benchmark/prep.py` holds the variants; add to `VARIANTS` to test another.

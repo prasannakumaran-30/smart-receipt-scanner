@@ -4,8 +4,9 @@ Measures how often the app extracts the correct total from a real receipt,
 using the SROIE dataset (626 annotated receipt photographs).
 
 **Current result: 55.4% exact match, against 13.4% for the original regex.**
-See [results.md](results.md) for the full table, the failure breakdown, and
-the 82.7% ceiling imposed by OCR quality.
+See [results.md](results.md) for the full table, the failure breakdown, the
+82.7% ceiling imposed by OCR quality, and a negative result: nine image
+preprocessing variants were measured and none helped, so none was shipped.
 
 ## Why this exists
 
@@ -21,5 +22,8 @@ correct answer on a third of failures.
 |---|---|
 | `ocr_cache.py` | OCR every receipt once, cache the text to JSON |
 | `score.py` | Score parser variants against the cache, report accuracy |
+| `prep.py` | Image preprocessing variants to test |
+| `ocr_prep.py` | OCR under a given preprocessing variant |
+| `compare.py` | Paired McNemar comparison of a variant against a baseline |
 
 Usage is in [results.md](results.md#reproducing).
