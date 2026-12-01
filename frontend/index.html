@@ -1,34 +1,200 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <title>Smart Receipt Scanner</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scan receipt &middot; Smart Receipt Scanner</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <h2>Upload Receipt</h2>
-    <input type="file" id="receipt">
-    <button onclick="upload()">Scan</button>
+  <header>
+    <h1>Smart Receipt Scanner</h1>
+    <nav>
+      <a href="index.html" aria-current="page">Scan</a>
+      <a href="analytics.html">Analytics</a>
+    </nav>
+  </header>
 
-    <h3>Extracted Info:</h3>
-    <div id="result"></div>
+  <main>
+    <div id="offline" class="banner error" hidden></div>
 
-    <script>
-        function upload() {
-            const file = document.getElementById("receipt").files[0];
-            let formData = new FormData();
-            formData.append("image", file);
+    <div class="card">
+      <h2>Upload a receipt</h2>
 
-            fetch("http://localhost:5000/ocr", {
-                method: "POST",
-                body: formData
-            })
-            .then(res => res.json())
-            .then(data => {
-                document.getElementById("result").innerHTML =
-                    "<b>Amount:</b> " + data.amount + "<br>" +
-                    "<b>Category:</b> " + data.category + "<br>" +
-                    "<pre>" + data.raw_text + "</pre>";
-            });
+      <div id="dropzone" tabindex="0" role="button"
+           aria-label="Choose a receipt image or drop one here">
+        <strong>Drop a receipt image here</strong>
+        <span class="hint">or click to choose a file &mdash; PNG, JPG, BMP, TIFF or WebP</span>
+      </div>
+      <input type="file" id="receipt" accept="image/*" hidden>
+
+      <img id="preview" alt="Selected receipt preview" hidden>
+
+      <div class="row" style="margin-top:1rem">
+        <button id="scan" disabled>Scan receipt</button>
+        <button id="reset" class="secondary" hidden>Clear</button>
+        <span id="status" class="hint"></span>
+      </div>
+    </div>
+
+    <div id="error" class="banner error" hidden></div>
+
+    <div class="card" id="results" hidden>
+      <h2>Extracted details</h2>
+      <div class="result-grid">
+        <div class="stat">
+          <div class="label">Amount</div>
+          <div class="value" id="amount">&mdash;</div>
+          <div class="hint" id="amountSource"></div>
+        </div>
+        <div class="stat">
+          <div class="label">Category</div>
+          <div class="value" id="category">&mdash;</div>
+        </div>
+      </div>
+      <h2>Raw OCR text</h2>
+      <pre id="rawText"></pre>
+    </div>
+  </main>
+
+  <script src="config.js"></script>
+  <script>
+    const fileInput = document.getElementById("receipt");
+    const dropzone = document.getElementById("dropzone");
+    const preview = document.getElementById("preview");
+    const scanBtn = document.getElementById("scan");
+    const resetBtn = document.getElementById("reset");
+    const statusEl = document.getElementById("status");
+    const errorEl = document.getElementById("error");
+    const offlineEl = document.getElementById("offline");
+    const resultsEl = document.getElementById("results");
+
+    let selected = null;
+
+    function showError(message) {
+      errorEl.textContent = message;
+      errorEl.hidden = false;
+    }
+
+    function clearError() {
+      errorEl.hidden = true;
+      errorEl.textContent = "";
+    }
+
+    // Tell the user up front if the API is unreachable or OCR is missing,
+    // rather than letting the first scan fail mysteriously.
+    async function checkHealth() {
+      try {
+        const res = await fetch(`${window.API_BASE}/health`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const body = await res.json();
+        if (!body.ocr_available) {
+          offlineEl.textContent =
+            "The server is running but Tesseract OCR was not found. " +
+            "Install Tesseract or set the TESSERACT_CMD environment variable.";
+          offlineEl.hidden = false;
         }
-    </script>
+      } catch {
+        offlineEl.textContent =
+          `Cannot reach the API at ${window.API_BASE}. Start the backend with ` +
+          `"python backend/app.py".`;
+        offlineEl.hidden = false;
+      }
+    }
+
+    function selectFile(file) {
+      if (!file) return;
+      if (!file.type.startsWith("image/")) {
+        showError("That file is not an image.");
+        return;
+      }
+      clearError();
+      selected = file;
+      preview.src = URL.createObjectURL(file);
+      preview.hidden = false;
+      scanBtn.disabled = false;
+      resetBtn.hidden = false;
+      statusEl.textContent = file.name;
+    }
+
+    dropzone.addEventListener("click", () => fileInput.click());
+    dropzone.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.click(); }
+    });
+    fileInput.addEventListener("change", () => selectFile(fileInput.files[0]));
+
+    ["dragenter", "dragover"].forEach((evt) =>
+      dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropzone.classList.add("dragover");
+      })
+    );
+    ["dragleave", "drop"].forEach((evt) =>
+      dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropzone.classList.remove("dragover");
+      })
+    );
+    dropzone.addEventListener("drop", (e) => selectFile(e.dataTransfer.files[0]));
+
+    resetBtn.addEventListener("click", () => {
+      selected = null;
+      fileInput.value = "";
+      preview.hidden = true;
+      scanBtn.disabled = true;
+      resetBtn.hidden = true;
+      statusEl.textContent = "";
+      resultsEl.hidden = true;
+      clearError();
+    });
+
+    scanBtn.addEventListener("click", async () => {
+      if (!selected) return;
+      clearError();
+      scanBtn.disabled = true;
+      statusEl.innerHTML = '<span class="spinner"></span> Scanning…';
+
+      const form = new FormData();
+      form.append("image", selected);
+
+      try {
+        const res = await fetch(`${window.API_BASE}/ocr`, {
+          method: "POST",
+          body: form,
+        });
+        const body = await res.json().catch(() => ({}));
+
+        if (!res.ok) {
+          showError(body.error || `Scan failed (HTTP ${res.status}).`);
+          statusEl.textContent = "";
+          return;
+        }
+
+        document.getElementById("amount").textContent =
+          body.amount === null || body.amount === undefined
+            ? "Not found"
+            : `₹${body.amount.toFixed(2)}`;
+        document.getElementById("amountSource").textContent =
+          body.amount_source === "label"
+            ? "from a labelled total line"
+            : body.amount_source === "largest"
+            ? "largest value found (no total label)"
+            : "";
+        document.getElementById("category").textContent = body.category || "—";
+        document.getElementById("rawText").textContent =
+          (body.raw_text || "").trim() || "(no text detected)";
+
+        resultsEl.hidden = false;
+        statusEl.textContent = "Done";
+      } catch (err) {
+        showError(`Could not reach the API at ${window.API_BASE}.`);
+        statusEl.textContent = "";
+      } finally {
+        scanBtn.disabled = false;
+      }
+    });
+
+    checkHealth();
+  </script>
 </body>
 </html>

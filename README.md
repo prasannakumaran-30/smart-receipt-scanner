@@ -1,20 +1,143 @@
 # Smart Receipt Scanner & Expense Analyzer
 
-This project extracts text from receipts using OCR and auto-categorizes expenses.
+Upload a photo of a receipt; the app OCRs it, works out the total, categorizes
+the expense, and charts your spending by category.
 
-## Features
-- Upload receipt image
-- OCR text extraction
-- Auto category detection
-- Simple UI
+Python · Flask · Tesseract OCR · Chart.js
 
-## Running Backend
-cd backend
-pip install -r requirements.txt
-python app.py
+## Why the parsing is not just a regex
 
-## Running Frontend
-Open frontend/index.html
+The obvious way to find a total is to take the last money-looking number in the
+OCR text. That is wrong on most real receipts, because the last number is
+usually the change:
 
-## API Route
-POST /ocr
+```
+SUBTOTAL   6.48
+TAX        0.52
+TOTAL      7.00
+CASH      10.00
+CHANGE     3.00   <- a naive parser returns this
+```
+
+So `backend/extract.py` looks for a line *labelled* as the total, strongest
+label first (`GRAND TOTAL` beats `TOTAL`), explicitly skips lines like
+`SUBTOTAL`, `TAX`, `CASH` and `CHANGE`, and only falls back to a heuristic
+(the largest decimal value) when no label is present. It handles `₹`, `$`,
+`€`, `£`, `Rs.`, comma thousands (`1,234.56`) and Indian grouping
+(`1,23,456.78`).
+
+Categorization in `backend/categorize.py` matches on word boundaries rather
+than substrings. Substring matching misfires: `"mart"` is inside `"smart"`, so
+a *Smart TV* receipt used to be filed under Groceries.
+
+## Project layout
+
+```
+backend/
+  app.py           Flask app factory and routes
+  config.py        settings + cross-platform Tesseract discovery
+  ocr.py           pytesseract wrapper
+  extract.py       total-amount detection
+  categorize.py    keyword-based expense categories
+  store.py         atomic JSON record of processed receipts
+frontend/
+  index.html       scan page (drag and drop, preview, results)
+  analytics.html   totals and spending-by-category chart
+  config.js        shared API base URL
+  style.css        shared styles
+tests/             pytest suite (57 tests)
+docs/              SRS, design, testing and report documents
+```
+
+## Setup
+
+Tesseract must be installed and visible to the app.
+
+| Platform | Install |
+|---|---|
+| Windows | [UB Mannheim installer](https://github.com/UB-Mannheim/tesseract/wiki) |
+| macOS | `brew install tesseract` |
+| Debian/Ubuntu | `sudo apt install tesseract-ocr` |
+
+The app finds Tesseract automatically via `PATH` and the usual install
+locations. If yours lives somewhere unusual, point at it directly:
+
+```bash
+export TESSERACT_CMD="/your/path/to/tesseract"     # Windows: set TESSERACT_CMD=...
+```
+
+Then install and run:
+
+```bash
+pip install -r backend/requirements.txt
+python backend/app.py
+```
+
+The API starts on `http://127.0.0.1:5000`. Open `frontend/index.html` in a
+browser. Visit `/health` to confirm OCR was found.
+
+## Configuration
+
+All optional, all environment variables:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `TESSERACT_CMD` | auto-detected | Path to the Tesseract binary |
+| `PORT` | `5000` | API port |
+| `HOST` | `127.0.0.1` | Bind address |
+| `FLASK_DEBUG` | `0` | Set `1` for debug mode |
+| `MAX_UPLOAD_BYTES` | `10485760` | Upload size limit (10 MB) |
+| `CORS_ORIGINS` | `*` | Comma-separated allowed origins |
+| `DATA_FILE` | `backend/data.json` | Where processed receipts are recorded |
+
+## API
+
+| Method | Route | Purpose |
+|---|---|---|
+| `GET` | `/health` | Service status and whether OCR is available |
+| `POST` | `/ocr` | Upload `image`; returns amount, category and raw text |
+| `GET` | `/analytics` | Count, total, and totals per category |
+| `GET` | `/receipts` | The stored records |
+
+`POST /ocr` response:
+
+```json
+{
+  "amount": 7.0,
+  "amount_source": "label",
+  "category": "Groceries",
+  "raw_text": "GREEN GROCERY MART\nTOTAL 7.00\n..."
+}
+```
+
+`amount` is `null` when no credible total was found. `amount_source` is
+`"label"` when a labelled total line was matched, `"largest"` when the
+fallback heuristic was used, and `null` when nothing was found.
+
+Errors: `400` no image / unsupported type / unreadable image,
+`413` too large, `503` Tesseract unavailable.
+
+## Tests
+
+```bash
+pip install -r backend/requirements-dev.txt
+pytest
+```
+
+57 tests covering amount parsing, categorization, the JSON store, and every
+API route. Three run the full pipeline through a real Tesseract install on a
+generated receipt image; they skip automatically if Tesseract is missing.
+
+## Privacy
+
+Uploaded images are written to a unique temporary file and deleted in a
+`finally` block, so they are removed even if OCR fails. Only the amount,
+category and original filename are recorded.
+
+## Limitations
+
+- Categories are keyword rules, not a trained classifier, so an unrecognized
+  merchant falls to `Others`.
+- OCR quality drives everything; a blurred or skewed photo may yield no total.
+- The JSON store is single-process and has no auth. It suits a local demo, not
+  concurrent users.

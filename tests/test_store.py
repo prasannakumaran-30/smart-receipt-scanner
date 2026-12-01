@@ -1,0 +1,81 @@
+"""JSON persistence and analytics aggregation."""
+import json
+import os
+
+import config
+import store
+
+
+def test_empty_store_reads_as_empty_list():
+    assert store.load() == []
+
+
+def test_summary_of_empty_store():
+    assert store.summary() == {"count": 0, "total_sum": 0.0, "by_category": {}}
+
+
+def test_add_assigns_id_and_timestamp():
+    record = store.add(10.5, "Food", filename="r.png")
+    assert record["amount"] == 10.5
+    assert record["category"] == "Food"
+    assert record["filename"] == "r.png"
+    assert record["id"]
+    assert record["created_at"]
+    assert store.load() == [record]
+
+
+def test_summary_totals_by_category():
+    store.add(10.0, "Food")
+    store.add(5.5, "Food")
+    store.add(20.0, "Travel")
+
+    assert store.summary() == {
+        "count": 3,
+        "total_sum": 35.5,
+        "by_category": {"Food": 15.5, "Travel": 20.0},
+    }
+
+
+def test_records_without_amount_are_ignored_in_summary():
+    store.save_all([
+        {"amount": 10.0, "category": "Food"},
+        {"amount": None, "category": "Food"},
+        {"category": "Food"},
+        "not even a dict",
+    ])
+    summary = store.summary()
+    assert summary["count"] == 1
+    assert summary["total_sum"] == 10.0
+
+
+def test_booleans_are_not_counted_as_amounts():
+    """bool is a subclass of int -- it must not slip through as money."""
+    store.save_all([{"amount": True, "category": "Food"}])
+    assert store.summary()["count"] == 0
+
+
+def test_corrupt_file_degrades_to_empty_rather_than_raising():
+    with open(config.DATA_FILE, "w", encoding="utf-8") as fh:
+        fh.write("{ this is not json")
+    assert store.load() == []
+    assert store.summary()["count"] == 0
+
+
+def test_non_list_json_is_ignored():
+    with open(config.DATA_FILE, "w", encoding="utf-8") as fh:
+        json.dump({"unexpected": "shape"}, fh)
+    assert store.load() == []
+
+
+def test_write_is_atomic_and_leaves_no_temp_files():
+    store.add(1.0, "Food")
+    directory = os.path.dirname(config.DATA_FILE)
+    leftovers = [f for f in os.listdir(directory) if f.startswith(".data-")]
+    assert leftovers == []
+
+
+def test_store_survives_a_reload():
+    store.add(42.0, "Travel")
+    assert store.load()[0]["amount"] == 42.0
+    # Re-reading from disk returns the same content.
+    assert json.load(open(config.DATA_FILE, encoding="utf-8"))[0]["amount"] == 42.0

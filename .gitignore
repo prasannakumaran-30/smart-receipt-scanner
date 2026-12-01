@@ -1,13 +1,26 @@
 # Python cache
 __pycache__/
 *.pyc
+*.pyo
 
-# Temporary files
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Pytest
+.pytest_cache/
+
+# Temporary OCR images (should never persist, but just in case)
 temp.jpg
+receipt-*.png
+
+# Backend analytics store (local data, do not track)
+backend/data.json
+backend/.data-*.json
 
 # Environment
 .env
 
-# Backend data file (DO NOT TRACK)
-backend/data.json
-
+# OS noise
+.DS_Store

@@ -1,43 +1,135 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <title>Expense Analytics</title>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Analytics &middot; Smart Receipt Scanner</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
 </head>
 <body>
-  <h2>Expense Analytics</h2>
+  <header>
+    <h1>Smart Receipt Scanner</h1>
+    <nav>
+      <a href="index.html">Scan</a>
+      <a href="analytics.html" aria-current="page">Analytics</a>
+    </nav>
+  </header>
 
-  <p>Total Receipts Processed: <span id="count">0</span></p>
-  <p>Total Amount: ₹<span id="total">0</span></p>
+  <main>
+    <div id="error" class="banner error" hidden></div>
 
-  <canvas id="chart" width="400" height="400"></canvas>
+    <div class="result-grid">
+      <div class="stat">
+        <div class="label">Receipts processed</div>
+        <div class="value" id="count">&mdash;</div>
+      </div>
+      <div class="stat">
+        <div class="label">Total amount</div>
+        <div class="value" id="total">&mdash;</div>
+      </div>
+      <div class="stat">
+        <div class="label">Categories</div>
+        <div class="value" id="catCount">&mdash;</div>
+      </div>
+    </div>
 
+    <div class="card">
+      <div class="row">
+        <h2 style="margin:0">Spending by category</h2>
+        <button id="refresh" class="secondary" style="margin-left:auto">Refresh</button>
+      </div>
+      <p id="empty" class="muted" hidden>
+        No receipts yet. <a href="index.html">Scan one</a> to see analytics here.
+      </p>
+      <div id="chartWrap" style="max-width:420px;margin:1rem auto 0">
+        <canvas id="chart"></canvas>
+      </div>
+    </div>
+
+    <div class="card" id="breakdownCard" hidden>
+      <h2>Breakdown</h2>
+      <pre id="breakdown"></pre>
+    </div>
+  </main>
+
+  <script src="config.js"></script>
   <script>
-    async function loadData() {
+    const errorEl = document.getElementById("error");
+    const emptyEl = document.getElementById("empty");
+    const chartWrap = document.getElementById("chartWrap");
+    const breakdownCard = document.getElementById("breakdownCard");
+    let chart = null;
+
+    // Fixed palette so a category keeps its colour between refreshes.
+    const COLORS = [
+      "#4f9cf9", "#3fb950", "#f0883e", "#a371f7",
+      "#db6d9d", "#2dd4bf", "#e3b341", "#8b98a5",
+    ];
+
+    function showError(message) {
+      errorEl.textContent = message;
+      errorEl.hidden = false;
+    }
+
+    async function load() {
+      errorEl.hidden = true;
       try {
-        let res = await fetch("http://127.0.0.1:5000/analytics");
-        let data = await res.json();
+        const res = await fetch(`${window.API_BASE}/analytics`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
 
-        document.getElementById("count").innerText = data.count;
-        document.getElementById("total").innerText = data.total_sum;
+        const categories = Object.keys(data.by_category || {});
 
-        const ctx = document.getElementById("chart").getContext("2d");
-        new Chart(ctx, {
-          type: "pie",
+        document.getElementById("count").textContent = data.count ?? 0;
+        document.getElementById("total").textContent =
+          `₹${Number(data.total_sum || 0).toFixed(2)}`;
+        document.getElementById("catCount").textContent = categories.length;
+
+        const hasData = categories.length > 0;
+        emptyEl.hidden = hasData;
+        chartWrap.hidden = !hasData;
+        breakdownCard.hidden = !hasData;
+
+        if (!hasData) {
+          if (chart) { chart.destroy(); chart = null; }
+          return;
+        }
+
+        document.getElementById("breakdown").textContent = categories
+          .map((c) => `${c.padEnd(16)} ₹${data.by_category[c].toFixed(2)}`)
+          .join("\n");
+
+        const config = {
+          type: "doughnut",
           data: {
-            labels: Object.keys(data.by_category),
+            labels: categories,
             datasets: [{
-              data: Object.values(data.by_category),
-            }]
-          }
-        });
+              data: categories.map((c) => data.by_category[c]),
+              backgroundColor: categories.map((_, i) => COLORS[i % COLORS.length]),
+              borderColor: "#1a2027",
+              borderWidth: 2,
+            }],
+          },
+          options: {
+            plugins: {
+              legend: { labels: { color: "#e6edf3", padding: 14 } },
+            },
+          },
+        };
 
+        if (chart) { chart.destroy(); }
+        chart = new Chart(document.getElementById("chart"), config);
       } catch (err) {
-        alert("Error loading analytics.");
+        showError(
+          `Could not load analytics from ${window.API_BASE}. ` +
+          `Make sure the backend is running.`
+        );
       }
     }
 
-    loadData();
+    document.getElementById("refresh").addEventListener("click", load);
+    load();
   </script>
 </body>
 </html>

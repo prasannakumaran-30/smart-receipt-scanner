@@ -18,9 +18,10 @@ This software extracts text from receipt images using OCR, auto-categorizes the 
 - NFR4: Should not permanently store images.
 
 ### 4. Software Requirements
-- Python 3.x
+- Python 3.10 or newer
 - Flask
 - pytesseract
+- flask-cors
 - Pillow
 
 ### 5. Hardware Requirements
