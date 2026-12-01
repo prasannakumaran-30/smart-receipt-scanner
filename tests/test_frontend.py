@@ -256,3 +256,60 @@ def test_line_items_close_with_a_ruled_total():
     total_rule = re.search(r"\.ledger-total \{(.*?)\}", css_text, re.S)
     assert total_rule, "no .ledger-total rule"
     assert "double" in total_rule.group(1), "the closing total should carry a double rule"
+
+
+# --- Landing page claims -------------------------------------------------
+# The landing page quotes benchmark figures. If results.md is re-measured
+# and the page is not updated, the project ships a claim it cannot back,
+# which is worse than quoting no figure at all.
+
+BENCHMARK = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "benchmark", "results.md"
+)
+
+
+@pytest.fixture(scope="module")
+def benchmark_text():
+    with open(BENCHMARK, encoding="utf-8") as fh:
+        return fh.read()
+
+
+@pytest.mark.parametrize(
+    "claim",
+    ["13.4%", "61.4%", "85.3%", "14.7%", "83.3%", "46.1%", "54.7%"],
+)
+def test_landing_figures_appear_in_the_benchmark(claim, benchmark_text):
+    """Every percentage quoted on the landing page must be in results.md."""
+    html = read("index.html")
+    if claim not in html:
+        pytest.skip(f"{claim} is not currently quoted on the landing page")
+    assert claim in benchmark_text, (
+        f"the landing page claims {claim} but benchmark/results.md does not"
+    )
+
+
+def test_landing_benchmark_bars_are_on_a_true_axis():
+    """Bar width must equal the percentage it is labelled with.
+
+    They were first drawn normalised to the ceiling, so 61.4% rendered at
+    72% of the track -- a reader takes bar length as the number.
+    """
+    html = read("index.html")
+    rows = re.findall(
+        r'bar-(?:was|now|max)"\s+style="width:([\d.]+)%".*?'
+        r'item-amount">([\d.]+)%',
+        html,
+        re.S,
+    )
+    assert len(rows) == 3, f"expected 3 benchmark bars, found {len(rows)}"
+    for width, label in rows:
+        assert abs(float(width) - float(label)) < 0.05, (
+            f"bar drawn at {width}% but labelled {label}%"
+        )
+
+
+def test_landing_states_what_the_tool_gets_wrong():
+    """An honest limits section is the point of quoting a ceiling at all."""
+    html = read("index.html")
+    assert "What it gets wrong" in html
+    assert "in-sample" in html, "the in-sample caveat should survive edits"

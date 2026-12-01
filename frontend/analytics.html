@@ -341,7 +341,6 @@
         bar.className = "item-bar";
         const fill = document.createElement("span");
         fill.className = "item-bar-fill";
-        fill.style.display = "block";
         fill.style.width = `${Math.max((amount / max) * 100, 1)}%`;
         fill.style.background = colorFor(name);
         bar.appendChild(fill);

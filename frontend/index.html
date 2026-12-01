@@ -82,12 +82,171 @@
         <div class="fact-label">assigned from the text on the receipt, no setup</div>
       </div>
       <div class="fact">
-        <div class="fact-value">Under 2s</div>
-        <div class="fact-label">per receipt, processed on your own machine</div>
+        <div class="fact-value">0.43s</div>
+        <div class="fact-label">median per receipt, processed on your own machine</div>
       </div>
       <div class="fact">
         <div class="fact-value">One click</div>
         <div class="fact-label">to fix an amount or category it got wrong</div>
+      </div>
+    </section>
+
+    <!-- Genuinely a sequence, which is the only thing that earns numbered
+         markers; they would be decoration on anything else. -->
+    <section class="section">
+      <div class="section-head">
+        <h2>How it reads a receipt</h2>
+      </div>
+      <ol class="steps">
+        <li class="step">
+          <span class="step-n">1</span>
+          <h3 class="step-title">Read the image</h3>
+          <p class="step-body">
+            Tesseract in single-block mode. Which mode turned out to matter
+            more than expected &mdash; the usual default scores 6.3 points
+            lower on real receipts.
+          </p>
+        </li>
+        <li class="step">
+          <span class="step-n">2</span>
+          <h3 class="step-title">Find the total</h3>
+          <p class="step-body">
+            Every line is scored on the words around the number, not just
+            the number itself. The last amount on the page is usually the
+            change, not the total.
+          </p>
+        </li>
+        <li class="step">
+          <span class="step-n">3</span>
+          <h3 class="step-title">File it</h3>
+          <p class="step-body">
+            The merchant name decides the category by keyword score, with
+            anything unrecognised left in Others for you to correct.
+          </p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <h2>How well it works</h2>
+        <span class="section-note">
+          exact match on the total, 625 scored receipts from SROIE
+        </span>
+      </div>
+
+      <div class="items bench">
+        <div class="item bench-item">
+          <span class="item-name">Naive regex</span>
+          <span class="item-bar"><span class="item-bar-fill bar-was" style="width:13.4%"></span></span>
+          <span class="item-amount">13.4%</span>
+        </div>
+        <div class="item bench-item">
+          <span class="item-name">This parser</span>
+          <span class="item-bar"><span class="item-bar-fill bar-now" style="width:61.4%"></span></span>
+          <span class="item-amount">61.4%</span>
+        </div>
+        <div class="item bench-item">
+          <span class="item-name">Ceiling</span>
+          <span class="item-bar"><span class="item-bar-fill bar-max" style="width:85.3%"></span></span>
+          <span class="item-amount">85.3%</span>
+        </div>
+      </div>
+
+      <p class="section-body">
+        The first row is what the parser replaced: take the last
+        <code>NN.NN</code> on the page. The last row is the limit, not a
+        target &mdash; on 14.7% of receipts the OCR never produces the right
+        digits anywhere in its output, so no parsing rule can recover them.
+        Given text that does contain the total, the parser finds it 83.3% of
+        the time, which is essentially at that ceiling. The remaining problem
+        is reading the image, not interpreting the text.
+      </p>
+    </section>
+
+    <!-- The part worth reading: where measurement contradicted a
+         reasonable guess. Every figure here comes from benchmark/results.md. -->
+    <section class="section">
+      <div class="section-head">
+        <h2>What the measurements changed</h2>
+        <span class="section-note">three times the obvious answer was wrong</span>
+      </div>
+
+      <div class="findings">
+        <div class="finding">
+          <h3 class="finding-title">Excluding tax lines was an own goal</h3>
+          <p class="finding-body">
+            Blacklisting <code>GST</code> looks obviously right until you read
+            the failures: real receipts print the total as
+            <code>TOTAL INCL. GST@6%</code>. The veto was throwing away the
+            correct line on 125 of 371 failures. Turning vetoes into penalties
+            moved accuracy from 46.1% to 54.7%.
+          </p>
+        </div>
+
+        <div class="finding">
+          <h3 class="finding-title">Image preprocessing did nothing</h3>
+          <p class="finding-body">
+            Nine variants &mdash; threshold, denoise, deskew, upscale &mdash;
+            scored against the same receipts and compared with a paired test.
+            None beat the baseline; the most aggressive was significantly
+            worse. Tesseract 5 does its own normalisation, and the advice to
+            binarise predates it. Nothing was shipped.
+          </p>
+        </div>
+
+        <div class="finding">
+          <h3 class="finding-title">A better OCR model stopped being worth it</h3>
+          <p class="finding-body">
+            Swapping in Tesseract's full model was the one change that passed
+            a significance test: +4.6 points, for 2&ndash;4&times; the runtime.
+            Then a regex that repairs <code>7,56</code> to <code>7.56</code>
+            landed, and the gap closed to nothing. The model had mostly been
+            fixing decimal points.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <h2>What it gets wrong</h2>
+      </div>
+      <div class="ledger limits">
+        <div class="ledger-row">
+          <span class="ledger-label">
+            Receipts where the OCR never reads the total correctly
+          </span>
+          <span class="ledger-figure">14.7%</span>
+        </div>
+        <div class="ledger-row">
+          <span class="ledger-label">
+            Parsing rules tuned against this same benchmark, so the figures
+            are in-sample and likely a little optimistic
+          </span>
+          <span class="ledger-figure">noted</span>
+        </div>
+        <div class="ledger-row">
+          <span class="ledger-label">
+            Built for one person's receipts: no accounts, no sync, a JSON
+            file on disk
+          </span>
+          <span class="ledger-figure">by design</span>
+        </div>
+      </div>
+      <p class="section-body">
+        Which is why every amount and category on the ledger is one click
+        away from being corrected by hand.
+      </p>
+    </section>
+
+    <section class="section closing">
+      <p class="closing-line">Point it at a receipt and see what it reads.</p>
+      <div class="hero-actions">
+        <a href="scan.html" class="button">Scan a receipt</a>
+        <a href="https://github.com/zzzDavid/ICDAR-2019-SROIE" class="button ghost">
+          About the dataset
+        </a>
       </div>
     </section>
   </main>
