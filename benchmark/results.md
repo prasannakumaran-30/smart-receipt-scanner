@@ -210,7 +210,7 @@ problem is reading the image, not interpreting the text.
 
 ---
 
-# First real win: use the full-accuracy Tesseract model
+# The full-accuracy Tesseract model (superseded — see next section)
 
 Linux distributions ship Tesseract's **"fast" integer-quantised** language
 model — about 4 MB, and on this machine dated 2019. The `tessdata_best`
@@ -254,3 +254,70 @@ git clone --depth 1 --filter=blob:none --sparse \
 cd tessdata_best && git sparse-checkout set --skip-checks eng.traineddata
 export TESSDATA_DIR="$PWD"
 ```
+
+
+---
+
+# Decimal repair and tax word order — and why tessdata_best stopped mattering
+
+Two parser rules, both found by reading EasyOCR's failures.
+
+**1. OCR decimal misreads.** OCR engines read the decimal point as a comma or
+hyphen: `7,56`, `#7,60`, `14-10`. A separator followed by exactly two final
+digits cannot be a thousands group — those are three digits, and Indian
+grouping (`1,23,456`) also ends in three — so it is repaired to a point.
+Sequences that continue with another separator are left alone, so dates
+(`25-12-2018`) do not become phantom amounts.
+
+**2. Tax word order.** Once `1,97` became parseable, the line
+`GST @6% INCLUDED IN TOTAL RM 1,97` started beating the real total, because it
+contains "total". Its subject is the tax. `TOTAL INCL. GST` (total first) keeps
+the tax-qualifier discount; `GST ... TOTAL` (tax first) does not.
+
+## Results (paired against the previous parser, same OCR)
+
+| OCR | Before | After | fixed | broke | p |
+|---|---:|---:|---:|---:|---:|
+| Tesseract fast, psm 6 (**default**) | 55.4% | **61.4%** | 38 | 0 | <0.0001 |
+| Tesseract best, psm 6 | 60.0% | 61.6% | 10 | 0 | 0.002 |
+| Tesseract fast, psm 4 | 49.1% | 53.0% | 24 | 0 | <0.0001 |
+| Tesseract fast, psm 3 | 48.2% | 52.6% | 29 | 1 | <0.0001 |
+
+## tessdata_best is no longer worth it
+
+Re-comparing the two Tesseract models under the new parser:
+
+| Model | Exact match | fixed | broke | p |
+|---|---:|---:|---:|---:|
+| fast (distro default) | 61.4% | — | — | — |
+| tessdata_best | 61.6% | 60 | 59 | 1.000 |
+
+Pure churn. **tessdata_best's earlier +4.6pp was almost entirely better
+decimal points**, which the parser now repairs for free. A few lines of regex
+made a 2–4x slower model swap redundant, so `TESSDATA_DIR` stays supported but
+unset, and the fast model remains the default.
+
+The earlier section recommending tessdata_best is left in place, marked
+superseded, because the sequence is the useful part: the model swap was a real
+significant win *at the time*, and only a later measurement showed what it was
+actually fixing.
+
+## Ceiling with repair applied
+
+| Model | Correct | OCR never saw the value | Ceiling |
+|---|---:|---:|---:|
+| fast | 61.4% | 14.7% | 85.3% |
+| tessdata_best | 61.6% | 15.2% | 84.8% |
+
+## Caveat: these rules are tuned in-sample
+
+Every parser rule here was designed by reading failures from this same
+benchmark, so the numbers are in-sample and probably somewhat optimistic. As a
+partial check, the gain on the notebook's held-out seed-42 split (126
+receipts) is similar in size to the gain on the other 499: +7.2pp vs +5.6pp on
+the fast model, +1.6pp vs +1.6pp on tessdata_best. That is reassuring but not
+airtight, since some of the failures studied may have come from that split.
+
+**Future parser changes should be designed on the 500-receipt train split only
+and scored once on the 126-receipt test split**, so the reported number is a
+genuine out-of-sample estimate.

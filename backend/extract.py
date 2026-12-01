@@ -61,10 +61,24 @@ def _to_float(token):
     return value if value > 0 else None
 
 
+# OCR engines often misread the decimal point as a comma or hyphen:
+# "7,56", "#7,60", "14-10". A comma or hyphen followed by exactly two final
+# digits cannot be a thousands group -- those are three digits, and Indian
+# grouping (1,23,456) also ends in three -- so it must be a decimal point.
+# Sequences that continue with another separator are left alone, so dates
+# ("25-12-2018") and phone numbers do not turn into phantom amounts.
+_DECIMAL_COMMA = re.compile(r"(?<![\d,\-/])(\d{1,6})[,\-](\d{2})(?![\d,.\-/])")
+
+
+def _repair_decimals(text):
+    return _DECIMAL_COMMA.sub(r"\1.\2", text)
+
+
 def find_amounts(text):
     """Every money-like value in the text, in reading order."""
     if not text:
         return []
+    text = _repair_decimals(text)
     out = []
     for match in _MONEY.finditer(text):
         value = _to_float(match.group(1))
@@ -100,9 +114,20 @@ def _label_score(line):
         # worse (-0.5pp), so rounding/discount lines stay heavily penalised
         # whether or not they also say "total".
         score -= 50.0
-    if TAX_RE.search(line):
+    tax = TAX_RE.search(line)
+    if tax:
         qualified = bool(TAX_QUALIFIER_RE.search(line))
-        score -= 5.0 if (has_label and qualified) else (25.0 if has_label else 60.0)
+        # Word order decides what the line is about. "TOTAL INCL. GST 15.90"
+        # is a total qualified by tax; "GST @6% INCLUDED IN TOTAL 1.97" is a
+        # tax line that mentions the total. Only the first gets the discount.
+        total_pos = low.find("total")
+        tax_first = total_pos == -1 or tax.start() < total_pos
+        if has_label and qualified and not tax_first:
+            score -= 5.0
+        elif has_label and not tax_first:
+            score -= 25.0
+        else:
+            score -= 60.0
     if QTY_RE.search(line):
         score -= 20.0
 

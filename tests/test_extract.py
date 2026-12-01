@@ -69,3 +69,41 @@ def test_find_amounts_returns_reading_order():
 def test_zero_and_negative_are_rejected():
     assert find_amounts("0.00") == []
     assert extract_amount("TOTAL 0.00") is None
+
+
+# --- OCR decimal-point repair ---------------------------------------------
+@pytest.mark.parametrize("line,expected", [
+    ("TOTAL RM 14-10", 14.10),      # hyphen read in place of the point
+    ("Nett Total: #7,60", 7.60),    # comma read in place of the point
+    ("Total (RM) 8,00", 8.00),
+])
+def test_ocr_decimal_misreads_are_repaired(line, expected):
+    """OCR often reads the decimal point as ',' or '-'. A separator followed by
+    exactly two final digits cannot be a thousands group, so it is a point."""
+    assert extract_amount(line) == expected
+
+
+@pytest.mark.parametrize("line,expected", [
+    ("TOTAL $1,234.56", 1234.56),
+    ("Amount Due: Rs. 1,23,456.78", 123456.78),
+    ("TOTAL 1,234", 1234.0),        # three-digit group really is thousands
+])
+def test_real_thousands_separators_are_untouched(line, expected):
+    assert extract_amount(line) == expected
+
+
+def test_dates_do_not_become_amounts():
+    """'25-12-2018' must not be repaired into a phantom 25.12."""
+    assert 25.12 not in find_amounts("Date: 25-12-2018 10:30")
+
+
+# --- Tax word order -------------------------------------------------------
+def test_tax_line_mentioning_total_does_not_beat_the_total():
+    """'GST INCLUDED IN TOTAL' is about the tax; 'TOTAL INCL. GST' is about
+    the total. Word order decides, not merely whether both words appear."""
+    text = "GST @6% INCLUDED IN TOTAL RM 1.97\nTOTAL INCL. GST@6% RM 34.80"
+    assert extract_amount(text) == 34.80
+
+
+def test_total_qualified_by_tax_is_still_the_total():
+    assert extract_amount("TOTAL INCL GST 15.90") == 15.90
