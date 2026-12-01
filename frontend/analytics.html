@@ -63,8 +63,18 @@
       </div>
 
       <div class="card">
+        <h2>Running total</h2>
+        <svg id="cumulativechart" class="timechart" viewBox="0 0 760 180" preserveAspectRatio="none" role="img" aria-label="Cumulative spending"></svg>
+      </div>
+
+      <div class="card">
         <h2>Spending by category</h2>
         <div class="cat-rows" id="catRows"></div>
+      </div>
+
+      <div class="card">
+        <h2>Receipt sizes</h2>
+        <svg id="sizechart" class="timechart" viewBox="0 0 760 180" preserveAspectRatio="none" role="img" aria-label="Distribution of receipt amounts"></svg>
       </div>
 
       <div class="card">
@@ -223,6 +233,30 @@
       }
     }
 
+    // --- Shared tooltip helper for the SVG charts below -------------------
+
+    function showTooltip(clientX, clientY, valueText, labelText) {
+      tooltip.hidden = false;
+      tooltip.style.left = `${clientX}px`;
+      tooltip.style.top = `${clientY}px`;
+      tooltip.innerHTML = "";
+      const v = document.createElement("span");
+      v.className = "tt-value";
+      v.textContent = valueText;
+      const l = document.createElement("span");
+      l.className = "tt-label";
+      l.textContent = labelText;
+      tooltip.append(v, l);
+    }
+    function hideTooltip() { tooltip.hidden = true; }
+
+    function svgEl(tag, attrs, className) {
+      const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, v);
+      if (className) el.classList.add(className);
+      return el;
+    }
+
     // --- Spending over time (plain SVG bar chart) -----------------------
 
     function renderTimeChart(records) {
@@ -248,13 +282,7 @@
       const barWidth = Math.max((width / days.length) - barGap, 3);
       const max = Math.max(...days.map((d) => byDay[d]));
 
-      const baseline = document.createElementNS("http://www.w3.org/2000/svg", "line");
-      baseline.setAttribute("x1", "0");
-      baseline.setAttribute("x2", width);
-      baseline.setAttribute("y1", height - padBottom);
-      baseline.setAttribute("y2", height - padBottom);
-      baseline.classList.add("baseline");
-      svg.appendChild(baseline);
+      svg.appendChild(svgEl("line", { x1: 0, x2: width, y1: height - padBottom, y2: height - padBottom }, "baseline"));
 
       const maxIndex = days.indexOf([...days].sort((a, b) => byDay[b] - byDay[a])[0]);
 
@@ -264,37 +292,20 @@
         const x = i * (barWidth + barGap);
         const y = height - padBottom - barHeight;
 
-        const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
-        rect.setAttribute("x", x.toFixed(1));
-        rect.setAttribute("y", y.toFixed(1));
-        rect.setAttribute("width", barWidth.toFixed(1));
-        rect.setAttribute("height", barHeight.toFixed(1));
-        rect.setAttribute("rx", "4");
-        rect.classList.add("bar");
+        const rect = svgEl("rect", {
+          x: x.toFixed(1), y: y.toFixed(1),
+          width: barWidth.toFixed(1), height: barHeight.toFixed(1),
+          rx: 4, role: "img", "aria-label": `${day}: ${money(value)}`,
+        }, "bar");
         rect.tabIndex = 0;
-        rect.setAttribute("role", "img");
-        rect.setAttribute("aria-label", `${day}: ${money(value)}`);
 
-        const showTip = (clientX, clientY) => {
-          tooltip.hidden = false;
-          tooltip.style.left = `${clientX}px`;
-          tooltip.style.top = `${clientY}px`;
-          tooltip.innerHTML = "";
-          const v = document.createElement("span");
-          v.className = "tt-value";
-          v.textContent = money(value);
-          const l = document.createElement("span");
-          l.className = "tt-label";
-          l.textContent = day;
-          tooltip.append(v, l);
-        };
-        rect.addEventListener("pointermove", (e) => showTip(e.clientX, e.clientY));
+        rect.addEventListener("pointermove", (e) => showTooltip(e.clientX, e.clientY, money(value), day));
         rect.addEventListener("focus", () => {
           const box = rect.getBoundingClientRect();
-          showTip(box.left + box.width / 2, box.top);
+          showTooltip(box.left + box.width / 2, box.top, money(value), day);
         });
-        rect.addEventListener("pointerleave", () => { tooltip.hidden = true; });
-        rect.addEventListener("blur", () => { tooltip.hidden = true; });
+        rect.addEventListener("pointerleave", hideTooltip);
+        rect.addEventListener("blur", hideTooltip);
 
         svg.appendChild(rect);
 
@@ -302,11 +313,7 @@
         // tooltip and the receipts table, per the dataviz "label
         // selectively" rule.
         if (i === maxIndex) {
-          const label = document.createElementNS("http://www.w3.org/2000/svg", "text");
-          label.setAttribute("x", (x + barWidth / 2).toFixed(1));
-          label.setAttribute("y", (y - 6).toFixed(1));
-          label.setAttribute("text-anchor", "middle");
-          label.classList.add("value-label");
+          const label = svgEl("text", { x: (x + barWidth / 2).toFixed(1), y: (y - 6).toFixed(1), "text-anchor": "middle" }, "value-label");
           label.textContent = money(value);
           svg.appendChild(label);
         }
@@ -314,14 +321,175 @@
         // Sparse x-axis ticks: first, last, and a handful in between.
         const tickEvery = Math.max(Math.ceil(days.length / 6), 1);
         if (i % tickEvery === 0 || i === days.length - 1) {
-          const tick = document.createElementNS("http://www.w3.org/2000/svg", "text");
-          tick.setAttribute("x", (x + barWidth / 2).toFixed(1));
-          tick.setAttribute("y", height - 6);
-          tick.setAttribute("text-anchor", "middle");
-          tick.classList.add("axis-label");
+          const tick = svgEl("text", { x: (x + barWidth / 2).toFixed(1), y: height - 6, "text-anchor": "middle" }, "axis-label");
           tick.textContent = day.slice(5); // MM-DD
           svg.appendChild(tick);
         }
+      });
+    }
+
+    // --- Running total (cumulative line chart) ---------------------------
+    // A distinct form from the daily bars above: trend over time rather
+    // than per-day magnitude. Deliberately its own chart/axis rather than
+    // overlaid on the daily bars -- a cumulative total and a daily total
+    // are different scales, and this skill's one-axis rule means that's
+    // two charts, not one chart with two y-axes.
+
+    function renderCumulativeChart(records) {
+      const svg = document.getElementById("cumulativechart");
+      svg.innerHTML = "";
+
+      const byDay = {};
+      for (const r of records) {
+        if (typeof r.amount !== "number") continue;
+        const key = dayKey(r.created_at);
+        if (!key) continue;
+        byDay[key] = (byDay[key] || 0) + r.amount;
+      }
+      const days = Object.keys(byDay).sort();
+      if (days.length === 0) return;
+
+      let running = 0;
+      const points = days.map((day) => {
+        running += byDay[day];
+        return { day, total: running };
+      });
+
+      const width = 760, height = 180, padBottom = 24, padTop = 20, padX = 6;
+      const plotHeight = height - padBottom - padTop;
+      const max = points[points.length - 1].total || 1;
+      const xStep = points.length > 1 ? (width - padX * 2) / (points.length - 1) : 0;
+
+      const coords = points.map((p, i) => ({
+        x: padX + i * xStep,
+        y: padTop + plotHeight - (p.total / max) * plotHeight,
+        ...p,
+      }));
+
+      svg.appendChild(svgEl("line", { x1: 0, x2: width, y1: height - padBottom, y2: height - padBottom }, "baseline"));
+
+      // Area wash under the line, ~10% opacity per the mark spec.
+      const areaPath = [`M ${coords[0].x.toFixed(1)} ${(height - padBottom).toFixed(1)}`]
+        .concat(coords.map((c) => `L ${c.x.toFixed(1)} ${c.y.toFixed(1)}`))
+        .concat([`L ${coords[coords.length - 1].x.toFixed(1)} ${(height - padBottom).toFixed(1)}`, "Z"])
+        .join(" ");
+      svg.appendChild(svgEl("path", { d: areaPath }, "area-fill"));
+
+      const linePath = coords.map((c, i) => `${i === 0 ? "M" : "L"} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`).join(" ");
+      svg.appendChild(svgEl("path", { d: linePath, fill: "none" }, "trend-line"));
+
+      // Crosshair, hidden until hover -- tracks the pointer and snaps to
+      // the nearest point, per the dataviz interaction spec for lines.
+      const crosshair = svgEl("line", { x1: 0, x2: 0, y1: padTop, y2: height - padBottom }, "crosshair");
+      crosshair.style.display = "none";
+      svg.appendChild(crosshair);
+
+      coords.forEach((c, i) => {
+        const dot = svgEl("circle", { cx: c.x.toFixed(1), cy: c.y.toFixed(1), r: 4 }, "trend-dot");
+        svg.appendChild(dot);
+
+        const hit = svgEl("rect", {
+          x: (c.x - xStep / 2).toFixed(1), y: padTop, width: Math.max(xStep, 12).toFixed(1), height: plotHeight,
+          fill: "transparent", role: "img", "aria-label": `${c.day}: running total ${money(c.total)}`,
+        });
+        hit.tabIndex = 0;
+        const activate = (clientX, clientY) => {
+          crosshair.style.display = "block";
+          crosshair.setAttribute("x1", c.x.toFixed(1));
+          crosshair.setAttribute("x2", c.x.toFixed(1));
+          showTooltip(clientX, clientY, money(c.total), `${c.day} · running total`);
+        };
+        hit.addEventListener("pointermove", (e) => activate(e.clientX, e.clientY));
+        hit.addEventListener("focus", () => {
+          const box = hit.getBoundingClientRect();
+          activate(box.left + box.width / 2, box.top);
+        });
+        hit.addEventListener("pointerleave", () => { crosshair.style.display = "none"; hideTooltip(); });
+        hit.addEventListener("blur", () => { crosshair.style.display = "none"; hideTooltip(); });
+        svg.appendChild(hit);
+      });
+
+      // Direct label at the endpoint only, per "label the endpoint, not
+      // every point."
+      const last = coords[coords.length - 1];
+      const endLabel = svgEl("text", { x: Math.min(last.x, width - 6), y: (last.y - 10).toFixed(1), "text-anchor": "end" }, "value-label");
+      endLabel.textContent = money(last.total);
+      svg.appendChild(endLabel);
+
+      const tickEvery = Math.max(Math.ceil(days.length / 6), 1);
+      coords.forEach((c, i) => {
+        if (i % tickEvery === 0 || i === coords.length - 1) {
+          const tick = svgEl("text", { x: c.x.toFixed(1), y: height - 6, "text-anchor": "middle" }, "axis-label");
+          tick.textContent = c.day.slice(5);
+          svg.appendChild(tick);
+        }
+      });
+    }
+
+    // --- Receipt sizes (distribution histogram) ---------------------------
+    // A third chart form, deliberately: the time charts show *when* money
+    // went out, the category chart shows *what it went to*, this shows the
+    // shape of individual receipt amounts -- are most of them small, or is
+    // spending dominated by a few large ones?
+
+    const SIZE_BUCKETS = [
+      { label: "< ₹200", test: (a) => a < 200 },
+      { label: "₹200–500", test: (a) => a >= 200 && a < 500 },
+      { label: "₹500–1K", test: (a) => a >= 500 && a < 1000 },
+      { label: "₹1K–5K", test: (a) => a >= 1000 && a < 5000 },
+      { label: "≥ ₹5K", test: (a) => a >= 5000 },
+    ];
+
+    function renderSizeHistogram(records) {
+      const svg = document.getElementById("sizechart");
+      svg.innerHTML = "";
+
+      const amounts = records.map((r) => r.amount).filter((a) => typeof a === "number");
+      if (amounts.length === 0) return;
+
+      const counts = SIZE_BUCKETS.map((b) => ({
+        label: b.label,
+        count: amounts.filter(b.test).length,
+      }));
+      const max = Math.max(...counts.map((c) => c.count), 1);
+
+      const width = 760, height = 180, padBottom = 24, padTop = 20;
+      const plotHeight = height - padBottom - padTop;
+      const barGap = 16;
+      const barWidth = Math.min((width / counts.length) - barGap, 72);
+      const totalWidth = counts.length * (barWidth + barGap) - barGap;
+      const offsetX = (width - totalWidth) / 2;
+
+      svg.appendChild(svgEl("line", { x1: 0, x2: width, y1: height - padBottom, y2: height - padBottom }, "baseline"));
+
+      counts.forEach((bucket, i) => {
+        const barHeight = bucket.count === 0 ? 0 : Math.max((bucket.count / max) * plotHeight, 4);
+        const x = offsetX + i * (barWidth + barGap);
+        const y = height - padBottom - barHeight;
+
+        const rect = svgEl("rect", {
+          x: x.toFixed(1), y: y.toFixed(1), width: barWidth.toFixed(1), height: barHeight.toFixed(1),
+          rx: 4, role: "img", "aria-label": `${bucket.label}: ${bucket.count} receipt${bucket.count === 1 ? "" : "s"}`,
+        }, "bar");
+        rect.tabIndex = 0;
+        rect.addEventListener("pointermove", (e) => showTooltip(e.clientX, e.clientY, String(bucket.count), bucket.label));
+        rect.addEventListener("focus", () => {
+          const box = rect.getBoundingClientRect();
+          showTooltip(box.left + box.width / 2, box.top, String(bucket.count), bucket.label);
+        });
+        rect.addEventListener("pointerleave", hideTooltip);
+        rect.addEventListener("blur", hideTooltip);
+        svg.appendChild(rect);
+
+        if (bucket.count > 0) {
+          const label = svgEl("text", { x: (x + barWidth / 2).toFixed(1), y: (y - 6).toFixed(1), "text-anchor": "middle" }, "value-label");
+          label.textContent = bucket.count;
+          svg.appendChild(label);
+        }
+
+        const tick = svgEl("text", { x: (x + barWidth / 2).toFixed(1), y: height - 6, "text-anchor": "middle" }, "axis-label");
+        tick.textContent = bucket.label;
+        svg.appendChild(tick);
       });
     }
 
@@ -493,6 +661,8 @@
       const byCategory = renderTiles(records);
       renderCategoryRows(byCategory);
       renderTimeChart(records);
+      renderCumulativeChart(records);
+      renderSizeHistogram(records);
       renderTable(records);
     }
 

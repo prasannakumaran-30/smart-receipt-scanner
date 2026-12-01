@@ -488,3 +488,9 @@ table.receipts .category-pill .dot { width: 8px; height: 8px; border-radius: 50%
   .hero-art { order: -1; max-width: 220px; margin: 0 auto; }
   .hero-title { font-size: 1.7rem; }
 }
+
+/* Line-chart marks for the cumulative/running-total chart */
+.timechart .area-fill { fill: var(--accent); opacity: 0.1; }
+.timechart .trend-line { stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.timechart .trend-dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+.timechart .crosshair { stroke: var(--border); stroke-width: 1; }
