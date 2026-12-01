@@ -158,3 +158,51 @@ python -I benchmark/compare.py cache_psm6.json prep_adaptive.json
 ```
 
 `benchmark/prep.py` holds the variants; add to `VARIANTS` to test another.
+
+---
+
+# The parser is not the bottleneck — OCR is
+
+Measured while preparing the LayoutLMv3 comparison, on a fixed 80/20 split
+(500 train / 126 test, seed 42). Both rows use the **same parser**; only the
+text it reads differs.
+
+| System | OCR source | Exact match |
+|---|---|---:|
+| Rules (shipped app) | Tesseract, psm 6 | 58.7% |
+| Rules | dataset's corrected OCR | **83.3%** |
+
+**OCR quality is worth 24.6 percentage points with the parser held constant.**
+
+## What this means
+
+The parser is close to done. Given text that actually contains the total, it
+finds it 83.3% of the time, which sits essentially at the 82.7% ceiling
+computed earlier by a completely different method (counting receipts where
+Tesseract emitted the true figure anywhere). Two independent measurements
+landing in the same place is a good sign both are right.
+
+So the ~27pp previously attributed to "better parsing rules" was largely
+mis-attributed. Most of it is not reachable by rules at all: those receipts
+fail because Tesseract never read the digits correctly, and the parser is
+already extracting nearly everything extractable from what it is given.
+
+## Consequence for the roadmap
+
+This inverts the priority order:
+
+1. **Better OCR is the highest-leverage change** — up to +24.6pp, and it
+   needs no model training. Worth measuring: PaddleOCR, EasyOCR, docTR, or
+   Tesseract with a receipt-tuned configuration. The existing harness scores
+   any of them by swapping the OCR step.
+2. **A layout-aware model (LayoutLMv3) is a smaller win than it appeared.**
+   Fed the same clean OCR, it would have to beat 83.3%, not 58.7%. The
+   headline "model beats rules by 25 points" would be almost entirely an OCR
+   artifact.
+3. **More parsing rules are now the lowest priority** — there are roughly
+   16pp left on clean text, and some of that is SROIE's own labelling
+   inconsistency (subtotal annotated as total).
+
+The LayoutLMv3 notebook still runs all three comparisons, because confirming
+that 3 ≈ 2 is itself the result worth having: it would show the remaining
+problem is reading the image, not interpreting the text.
