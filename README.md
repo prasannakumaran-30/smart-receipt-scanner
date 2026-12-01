@@ -103,8 +103,10 @@ pip install -r backend/requirements.txt
 python backend/app.py
 ```
 
-The API starts on `http://127.0.0.1:5000`. Open `frontend/index.html` in a
-browser. Visit `/health` to confirm OCR was found.
+The backend serves the frontend itself, so visit `http://127.0.0.1:5000/` in
+a browser -- one command, one tab, no second server. `/health` reports
+whether OCR was found. (`frontend/analytics.html` still also works opened
+directly as a file, falling back to `http://127.0.0.1:5000` for the API.)
 
 ## Configuration
 

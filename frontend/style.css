@@ -9,6 +9,21 @@
   --ok: #3fb950;
   --err: #f85149;
   --radius: 10px;
+
+  /* Categorical ramp for charts -- validated against --surface (#1a2027)
+     with scripts/validate_palette.js from the dataviz skill: lightness
+     band, chroma floor, CVD separation (worst adjacent dE 10.1 deutan) and
+     normal-vision floor (worst adjacent dE 21.1) all pass. Fixed order,
+     never cycled or reassigned per dataset -- a category keeps its color
+     everywhere it appears. */
+  --series-1: #338ced; /* Food */
+  --series-2: #e76624; /* Groceries */
+  --series-3: #00a888; /* Travel */
+  --series-4: #d28e05; /* Entertainment */
+  --series-5: #e24d8b; /* Shopping */
+  --series-6: #0aac23; /* Utilities */
+  --series-7: #9887ef; /* Health */
+  --series-8: #eb6263; /* Others */
 }
 
 * { box-sizing: border-box; }
@@ -157,3 +172,162 @@ pre {
 
 [hidden] { display: none !important; }
 .muted { color: var(--muted); }
+
+/* --- Analytics dashboard ------------------------------------------------ */
+
+.filters {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.filters .group {
+  display: flex;
+  gap: 0.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.25rem;
+}
+
+.chip {
+  background: transparent;
+  color: var(--muted);
+  border: 0;
+  padding: 0.35rem 0.7rem;
+  border-radius: calc(var(--radius) - 4px);
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.chip:hover { color: var(--text); }
+.chip.active { background: var(--surface-2); color: var(--text); }
+
+.filters select {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.5rem 0.7rem;
+  font-size: 0.85rem;
+}
+
+.tile-value.mono, .amount-cell, .table-amount {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+/* Time-series bar chart (plain SVG, per dataviz mark specs) */
+.timechart { width: 100%; height: 180px; overflow: visible; }
+.timechart .bar {
+  fill: var(--accent);
+  cursor: pointer;
+}
+.timechart .bar:hover, .timechart .bar.hovered { fill: #76b6ff; }
+.timechart .axis-label {
+  fill: var(--muted);
+  font-size: 11px;
+  font-family: inherit;
+}
+.timechart .value-label {
+  fill: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+  font-family: inherit;
+}
+.timechart .baseline { stroke: var(--border); stroke-width: 1; }
+
+.chart-tooltip {
+  position: fixed;
+  pointer-events: none;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.8rem;
+  color: var(--text);
+  z-index: 20;
+  transform: translate(-50%, -115%);
+  white-space: nowrap;
+}
+.chart-tooltip .tt-value { font-weight: 700; margin-right: 0.35rem; }
+.chart-tooltip .tt-label { color: var(--muted); }
+
+/* Category breakdown: ranked horizontal bars, direct-labeled */
+.cat-rows { display: flex; flex-direction: column; gap: 0.6rem; }
+.cat-row { display: grid; grid-template-columns: 112px 1fr auto; align-items: center; gap: 0.6rem; }
+.cat-row .cat-name { font-size: 0.85rem; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cat-row .cat-track {
+  background: var(--surface-2);
+  border-radius: 6px;
+  height: 10px;
+  position: relative;
+}
+.cat-row .cat-fill {
+  height: 100%;
+  border-radius: 6px;
+  min-width: 3px;
+}
+.cat-row .cat-amount { font-size: 0.85rem; color: var(--text); text-align: right; min-width: 92px; }
+.cat-row .cat-pct { color: var(--muted); font-size: 0.78rem; margin-left: 0.35rem; }
+
+/* Receipts table */
+.table-scroll { overflow-x: auto; }
+table.receipts {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+table.receipts th {
+  text-align: left;
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 0.75rem;
+  padding: 0.5rem 0.6rem;
+  border-bottom: 1px solid var(--border);
+}
+table.receipts td {
+  padding: 0.5rem 0.6rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+table.receipts tbody tr:hover { background: var(--surface-2); }
+table.receipts .table-amount { text-align: right; }
+table.receipts .category-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 0.78rem;
+}
+table.receipts .category-pill .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.editable { cursor: pointer; border-radius: 6px; padding: 0.15rem 0.4rem; }
+.editable:hover { background: var(--surface-2); outline: 1px dashed var(--border); }
+.editable input, .editable select {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  padding: 0.15rem 0.35rem;
+  font-size: 0.85rem;
+  width: 100%;
+}
+.icon-btn {
+  background: transparent;
+  color: var(--muted);
+  border: 0;
+  padding: 0.3rem 0.5rem;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.8rem;
+}
+.icon-btn:hover { background: var(--surface-2); color: var(--err); }
+.table-empty { color: var(--muted); padding: 1.5rem; text-align: center; }
+
+.card h2 { display: flex; align-items: center; gap: 0.5rem; }
+.card .card-sub { font-size: 0.8rem; color: var(--muted); font-weight: 400; margin-left: auto; }

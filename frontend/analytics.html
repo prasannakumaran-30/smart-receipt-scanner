@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Analytics &middot; Smart Receipt Scanner</title>
   <link rel="stylesheet" href="style.css">
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
 </head>
 <body>
   <header>
@@ -19,116 +18,514 @@
   <main>
     <div id="error" class="banner error" hidden></div>
 
-    <div class="result-grid">
-      <div class="stat">
-        <div class="label">Receipts processed</div>
-        <div class="value" id="count">&mdash;</div>
+    <div class="filters">
+      <div class="group" id="rangeGroup" role="group" aria-label="Date range">
+        <button class="chip" data-range="7">Last 7 days</button>
+        <button class="chip" data-range="30">Last 30 days</button>
+        <button class="chip" data-range="90">Last 90 days</button>
+        <button class="chip active" data-range="all">All time</button>
       </div>
-      <div class="stat">
-        <div class="label">Total amount</div>
-        <div class="value" id="total">&mdash;</div>
-      </div>
-      <div class="stat">
-        <div class="label">Categories</div>
-        <div class="value" id="catCount">&mdash;</div>
-      </div>
+      <select id="categoryFilter" aria-label="Filter by category">
+        <option value="">All categories</option>
+      </select>
+      <button id="refresh" class="secondary" style="margin-left:auto">Refresh</button>
     </div>
 
-    <div class="card">
-      <div class="row">
-        <h2 style="margin:0">Spending by category</h2>
-        <button id="refresh" class="secondary" style="margin-left:auto">Refresh</button>
-      </div>
-      <p id="empty" class="muted" hidden>
-        No receipts yet. <a href="index.html">Scan one</a> to see analytics here.
-      </p>
-      <div id="chartWrap" style="max-width:420px;margin:1rem auto 0">
-        <canvas id="chart"></canvas>
-      </div>
-    </div>
+    <p id="empty" class="muted" hidden>
+      No receipts match this filter.
+      <a href="index.html" id="emptyScanLink">Scan one</a> to see analytics here.
+    </p>
 
-    <div class="card" id="breakdownCard" hidden>
-      <h2>Breakdown</h2>
-      <pre id="breakdown"></pre>
+    <div id="dashboard">
+      <div class="result-grid">
+        <div class="stat">
+          <div class="label">Total spent</div>
+          <div class="value tile-value mono" id="tileTotal">&mdash;</div>
+        </div>
+        <div class="stat">
+          <div class="label">Receipts</div>
+          <div class="value tile-value mono" id="tileCount">&mdash;</div>
+        </div>
+        <div class="stat">
+          <div class="label">Average receipt</div>
+          <div class="value tile-value mono" id="tileAverage">&mdash;</div>
+        </div>
+        <div class="stat">
+          <div class="label">Top category</div>
+          <div class="value" id="tileTop">&mdash;</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Spending over time<span class="card-sub" id="timeRangeLabel"></span></h2>
+        <svg id="timechart" class="timechart" viewBox="0 0 760 180" preserveAspectRatio="none" role="img" aria-label="Spending by day"></svg>
+      </div>
+
+      <div class="card">
+        <h2>Spending by category</h2>
+        <div class="cat-rows" id="catRows"></div>
+      </div>
+
+      <div class="card">
+        <h2>Receipts</h2>
+        <div class="table-scroll">
+          <table class="receipts">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Amount</th>
+                <th>Category</th>
+                <th>File</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="receiptsBody"></tbody>
+          </table>
+        </div>
+        <p class="table-empty" id="tableEmpty" hidden>No receipts in this range.</p>
+      </div>
     </div>
   </main>
 
+  <div class="chart-tooltip" id="tooltip" hidden></div>
+
   <script src="config.js"></script>
   <script>
+    const CATEGORIES = [
+      "Food", "Groceries", "Travel", "Entertainment",
+      "Shopping", "Utilities", "Health", "Others",
+    ];
+    // Fixed order, matching backend/categorize.py's CATEGORY_KEYWORDS order
+    // plus the "Others" fallback -- a category keeps the same color
+    // wherever it appears, and a filtered-out category never causes the
+    // survivors to repaint.
+    const CATEGORY_COLOR = Object.fromEntries(
+      CATEGORIES.map((name, i) => [name, `var(--series-${i + 1})`])
+    );
+    function colorFor(category) {
+      return CATEGORY_COLOR[category] || "var(--series-8)";
+    }
+
     const errorEl = document.getElementById("error");
     const emptyEl = document.getElementById("empty");
-    const chartWrap = document.getElementById("chartWrap");
-    const breakdownCard = document.getElementById("breakdownCard");
-    let chart = null;
+    const dashboard = document.getElementById("dashboard");
+    const tooltip = document.getElementById("tooltip");
+    const categoryFilter = document.getElementById("categoryFilter");
 
-    // Fixed palette so a category keeps its colour between refreshes.
-    const COLORS = [
-      "#4f9cf9", "#3fb950", "#f0883e", "#a371f7",
-      "#db6d9d", "#2dd4bf", "#e3b341", "#8b98a5",
-    ];
+    let allReceipts = [];
+    let rangeDays = "all";
+    let categoryChoice = "";
 
     function showError(message) {
       errorEl.textContent = message;
       errorEl.hidden = false;
     }
 
+    function money(n) {
+      return `₹${Number(n || 0).toFixed(2)}`;
+    }
+
+    function dayKey(iso) {
+      return (iso || "").slice(0, 10);
+    }
+
+    function withinRange(record) {
+      if (rangeDays === "all") return true;
+      const cutoff = Date.now() - Number(rangeDays) * 86400000;
+      const t = Date.parse(record.created_at);
+      return !Number.isNaN(t) && t >= cutoff;
+    }
+
+    function filtered() {
+      return allReceipts.filter((r) => {
+        if (categoryChoice && r.category !== categoryChoice) return false;
+        return withinRange(r);
+      });
+    }
+
+    function populateCategoryFilter() {
+      const present = new Set(allReceipts.map((r) => r.category || "Others"));
+      const current = categoryFilter.value;
+      categoryFilter.innerHTML = '<option value="">All categories</option>';
+      CATEGORIES.filter((c) => present.has(c)).forEach((c) => {
+        const opt = document.createElement("option");
+        opt.value = c;
+        opt.textContent = c;
+        categoryFilter.appendChild(opt);
+      });
+      categoryFilter.value = present.has(current) ? current : "";
+      categoryChoice = categoryFilter.value;
+    }
+
+    // --- Tiles ---------------------------------------------------------
+
+    function renderTiles(records) {
+      const amounts = records
+        .map((r) => r.amount)
+        .filter((a) => typeof a === "number");
+      const total = amounts.reduce((sum, a) => sum + a, 0);
+      const byCategory = {};
+      for (const r of records) {
+        if (typeof r.amount !== "number") continue;
+        const cat = r.category || "Others";
+        byCategory[cat] = (byCategory[cat] || 0) + r.amount;
+      }
+      const top = Object.entries(byCategory).sort((a, b) => b[1] - a[1])[0];
+
+      document.getElementById("tileTotal").textContent = money(total);
+      document.getElementById("tileCount").textContent = records.length;
+      document.getElementById("tileAverage").textContent =
+        amounts.length ? money(total / amounts.length) : money(0);
+      document.getElementById("tileTop").textContent = top ? top[0] : "—";
+
+      return byCategory;
+    }
+
+    // --- Category breakdown (ranked horizontal bars) --------------------
+
+    function renderCategoryRows(byCategory) {
+      const container = document.getElementById("catRows");
+      container.innerHTML = "";
+      const entries = Object.entries(byCategory).sort((a, b) => b[1] - a[1]);
+      const total = entries.reduce((sum, [, v]) => sum + v, 0) || 1;
+      const max = entries.length ? entries[0][1] : 1;
+
+      for (const [name, amount] of entries) {
+        const row = document.createElement("div");
+        row.className = "cat-row";
+
+        const nameEl = document.createElement("div");
+        nameEl.className = "cat-name";
+        nameEl.textContent = name;
+
+        const track = document.createElement("div");
+        track.className = "cat-track";
+        const fill = document.createElement("div");
+        fill.className = "cat-fill";
+        fill.style.width = `${Math.max((amount / max) * 100, 2)}%`;
+        fill.style.background = colorFor(name);
+        track.appendChild(fill);
+
+        const amountEl = document.createElement("div");
+        amountEl.className = "cat-amount";
+        const pct = ((amount / total) * 100).toFixed(1);
+        amountEl.innerHTML = "";
+        const amtSpan = document.createElement("span");
+        amtSpan.textContent = money(amount);
+        const pctSpan = document.createElement("span");
+        pctSpan.className = "cat-pct";
+        pctSpan.textContent = `${pct}%`;
+        amountEl.append(amtSpan, pctSpan);
+
+        row.append(nameEl, track, amountEl);
+        container.appendChild(row);
+      }
+    }
+
+    // --- Spending over time (plain SVG bar chart) -----------------------
+
+    function renderTimeChart(records) {
+      const svg = document.getElementById("timechart");
+      svg.innerHTML = "";
+
+      const byDay = {};
+      for (const r of records) {
+        if (typeof r.amount !== "number") continue;
+        const key = dayKey(r.created_at);
+        if (!key) continue;
+        byDay[key] = (byDay[key] || 0) + r.amount;
+      }
+      const days = Object.keys(byDay).sort();
+      document.getElementById("timeRangeLabel").textContent =
+        days.length ? `${days[0]} → ${days[days.length - 1]}` : "";
+
+      if (days.length === 0) return;
+
+      const width = 760, height = 180, padBottom = 24, padTop = 20;
+      const plotHeight = height - padBottom - padTop;
+      const barGap = 2;
+      const barWidth = Math.max((width / days.length) - barGap, 3);
+      const max = Math.max(...days.map((d) => byDay[d]));
+
+      const baseline = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      baseline.setAttribute("x1", "0");
+      baseline.setAttribute("x2", width);
+      baseline.setAttribute("y1", height - padBottom);
+      baseline.setAttribute("y2", height - padBottom);
+      baseline.classList.add("baseline");
+      svg.appendChild(baseline);
+
+      const maxIndex = days.indexOf([...days].sort((a, b) => byDay[b] - byDay[a])[0]);
+
+      days.forEach((day, i) => {
+        const value = byDay[day];
+        const barHeight = Math.max((value / max) * plotHeight, 2);
+        const x = i * (barWidth + barGap);
+        const y = height - padBottom - barHeight;
+
+        const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        rect.setAttribute("x", x.toFixed(1));
+        rect.setAttribute("y", y.toFixed(1));
+        rect.setAttribute("width", barWidth.toFixed(1));
+        rect.setAttribute("height", barHeight.toFixed(1));
+        rect.setAttribute("rx", "4");
+        rect.classList.add("bar");
+        rect.tabIndex = 0;
+        rect.setAttribute("role", "img");
+        rect.setAttribute("aria-label", `${day}: ${money(value)}`);
+
+        const showTip = (clientX, clientY) => {
+          tooltip.hidden = false;
+          tooltip.style.left = `${clientX}px`;
+          tooltip.style.top = `${clientY}px`;
+          tooltip.innerHTML = "";
+          const v = document.createElement("span");
+          v.className = "tt-value";
+          v.textContent = money(value);
+          const l = document.createElement("span");
+          l.className = "tt-label";
+          l.textContent = day;
+          tooltip.append(v, l);
+        };
+        rect.addEventListener("pointermove", (e) => showTip(e.clientX, e.clientY));
+        rect.addEventListener("focus", () => {
+          const box = rect.getBoundingClientRect();
+          showTip(box.left + box.width / 2, box.top);
+        });
+        rect.addEventListener("pointerleave", () => { tooltip.hidden = true; });
+        rect.addEventListener("blur", () => { tooltip.hidden = true; });
+
+        svg.appendChild(rect);
+
+        // Direct label on the single highest bar; the rest live in the
+        // tooltip and the receipts table, per the dataviz "label
+        // selectively" rule.
+        if (i === maxIndex) {
+          const label = document.createElementNS("http://www.w3.org/2000/svg", "text");
+          label.setAttribute("x", (x + barWidth / 2).toFixed(1));
+          label.setAttribute("y", (y - 6).toFixed(1));
+          label.setAttribute("text-anchor", "middle");
+          label.classList.add("value-label");
+          label.textContent = money(value);
+          svg.appendChild(label);
+        }
+
+        // Sparse x-axis ticks: first, last, and a handful in between.
+        const tickEvery = Math.max(Math.ceil(days.length / 6), 1);
+        if (i % tickEvery === 0 || i === days.length - 1) {
+          const tick = document.createElementNS("http://www.w3.org/2000/svg", "text");
+          tick.setAttribute("x", (x + barWidth / 2).toFixed(1));
+          tick.setAttribute("y", height - 6);
+          tick.setAttribute("text-anchor", "middle");
+          tick.classList.add("axis-label");
+          tick.textContent = day.slice(5); // MM-DD
+          svg.appendChild(tick);
+        }
+      });
+    }
+
+    // --- Receipts table (filterable, editable, deletable) ---------------
+
+    function categoryPill(category) {
+      const pill = document.createElement("span");
+      pill.className = "category-pill";
+      const dot = document.createElement("span");
+      dot.className = "dot";
+      dot.style.background = colorFor(category);
+      const label = document.createElement("span");
+      label.textContent = category;
+      pill.append(dot, label);
+      return pill;
+    }
+
+    function makeEditableAmount(td, record) {
+      td.innerHTML = "";
+      td.className = "table-amount editable";
+      const span = document.createElement("span");
+      span.textContent = money(record.amount);
+      td.appendChild(span);
+      td.title = "Click to correct this amount";
+      td.addEventListener("click", function edit() {
+        td.removeEventListener("click", edit);
+        td.innerHTML = "";
+        const input = document.createElement("input");
+        input.type = "number";
+        input.step = "0.01";
+        input.value = record.amount;
+        td.appendChild(input);
+        input.focus();
+        input.select();
+
+        const commit = async () => {
+          const value = parseFloat(input.value);
+          if (!Number.isNaN(value) && value !== record.amount) {
+            await saveField(record.id, { amount: value });
+            record.amount = value;
+          }
+          renderAll();
+        };
+        input.addEventListener("blur", commit);
+        input.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") input.blur();
+          if (e.key === "Escape") { input.value = record.amount; input.blur(); }
+        });
+      });
+    }
+
+    function makeEditableCategory(td, record) {
+      td.innerHTML = "";
+      td.className = "editable";
+      td.appendChild(categoryPill(record.category || "Others"));
+      td.title = "Click to recategorize";
+      td.addEventListener("click", function edit() {
+        td.removeEventListener("click", edit);
+        td.innerHTML = "";
+        const select = document.createElement("select");
+        for (const c of [...CATEGORIES, "Others"]) {
+          if (c === "Others" && CATEGORIES.includes("Others")) continue;
+          const opt = document.createElement("option");
+          opt.value = c;
+          opt.textContent = c;
+          if (c === record.category) opt.selected = true;
+          select.appendChild(opt);
+        }
+        td.appendChild(select);
+        select.focus();
+
+        const commit = async () => {
+          const value = select.value;
+          if (value !== record.category) {
+            await saveField(record.id, { category: value });
+            record.category = value;
+          }
+          renderAll();
+        };
+        select.addEventListener("blur", commit);
+        select.addEventListener("change", commit);
+      });
+    }
+
+    async function saveField(id, patch) {
+      try {
+        const res = await fetch(`${window.API_BASE}/receipts/${id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(patch),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      } catch (err) {
+        showError("Could not save that change. Try again.");
+      }
+    }
+
+    async function deleteReceipt(id) {
+      if (!window.confirm("Delete this receipt? This can't be undone.")) return;
+      try {
+        const res = await fetch(`${window.API_BASE}/receipts/${id}`, { method: "DELETE" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        allReceipts = allReceipts.filter((r) => r.id !== id);
+        populateCategoryFilter();
+        renderAll();
+      } catch (err) {
+        showError("Could not delete that receipt. Try again.");
+      }
+    }
+
+    function renderTable(records) {
+      const body = document.getElementById("receiptsBody");
+      const tableEmpty = document.getElementById("tableEmpty");
+      body.innerHTML = "";
+
+      const sorted = [...records].sort(
+        (a, b) => Date.parse(b.created_at || 0) - Date.parse(a.created_at || 0)
+      );
+
+      tableEmpty.hidden = sorted.length > 0;
+
+      for (const record of sorted) {
+        const tr = document.createElement("tr");
+
+        const dateTd = document.createElement("td");
+        dateTd.textContent = dayKey(record.created_at) || "—";
+
+        const amountTd = document.createElement("td");
+        if (typeof record.amount === "number") {
+          makeEditableAmount(amountTd, record);
+        } else {
+          amountTd.className = "table-amount muted";
+          amountTd.textContent = "not found";
+        }
+
+        const categoryTd = document.createElement("td");
+        makeEditableCategory(categoryTd, record);
+
+        const fileTd = document.createElement("td");
+        fileTd.className = "muted";
+        fileTd.textContent = record.filename || "—";
+
+        const actionTd = document.createElement("td");
+        const delBtn = document.createElement("button");
+        delBtn.className = "icon-btn";
+        delBtn.type = "button";
+        delBtn.textContent = "Delete";
+        delBtn.addEventListener("click", () => deleteReceipt(record.id));
+        actionTd.appendChild(delBtn);
+
+        tr.append(dateTd, amountTd, categoryTd, fileTd, actionTd);
+        body.appendChild(tr);
+      }
+    }
+
+    // --- Orchestration ---------------------------------------------------
+
+    function renderAll() {
+      const records = filtered();
+      const hasAny = allReceipts.length > 0;
+      const hasFiltered = records.length > 0;
+
+      emptyEl.hidden = hasFiltered || !hasAny;
+      dashboard.hidden = !hasAny;
+      document.getElementById("emptyScanLink").hidden = hasAny;
+
+      if (!hasAny) return;
+
+      const byCategory = renderTiles(records);
+      renderCategoryRows(byCategory);
+      renderTimeChart(records);
+      renderTable(records);
+    }
+
     async function load() {
       errorEl.hidden = true;
       try {
-        const res = await fetch(`${window.API_BASE}/analytics`);
+        const res = await fetch(`${window.API_BASE}/receipts`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
-
-        const categories = Object.keys(data.by_category || {});
-
-        document.getElementById("count").textContent = data.count ?? 0;
-        document.getElementById("total").textContent =
-          `₹${Number(data.total_sum || 0).toFixed(2)}`;
-        document.getElementById("catCount").textContent = categories.length;
-
-        const hasData = categories.length > 0;
-        emptyEl.hidden = hasData;
-        chartWrap.hidden = !hasData;
-        breakdownCard.hidden = !hasData;
-
-        if (!hasData) {
-          if (chart) { chart.destroy(); chart = null; }
-          return;
-        }
-
-        document.getElementById("breakdown").textContent = categories
-          .map((c) => `${c.padEnd(16)} ₹${data.by_category[c].toFixed(2)}`)
-          .join("\n");
-
-        const config = {
-          type: "doughnut",
-          data: {
-            labels: categories,
-            datasets: [{
-              data: categories.map((c) => data.by_category[c]),
-              backgroundColor: categories.map((_, i) => COLORS[i % COLORS.length]),
-              borderColor: "#1a2027",
-              borderWidth: 2,
-            }],
-          },
-          options: {
-            plugins: {
-              legend: { labels: { color: "#e6edf3", padding: 14 } },
-            },
-          },
-        };
-
-        if (chart) { chart.destroy(); }
-        chart = new Chart(document.getElementById("chart"), config);
+        allReceipts = Array.isArray(data.receipts) ? data.receipts : [];
+        populateCategoryFilter();
+        renderAll();
       } catch (err) {
         showError(
-          `Could not load analytics from ${window.API_BASE}. ` +
+          `Could not load analytics from ${window.API_BASE || "the server"}. ` +
           `Make sure the backend is running.`
         );
       }
     }
 
     document.getElementById("refresh").addEventListener("click", load);
+    categoryFilter.addEventListener("change", () => {
+      categoryChoice = categoryFilter.value;
+      renderAll();
+    });
+    document.getElementById("rangeGroup").addEventListener("click", (e) => {
+      const btn = e.target.closest(".chip");
+      if (!btn) return;
+      document.querySelectorAll("#rangeGroup .chip").forEach((c) => c.classList.remove("active"));
+      btn.classList.add("active");
+      rangeDays = btn.dataset.range;
+      renderAll();
+    });
+
     load();
   </script>
 </body>

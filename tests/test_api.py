@@ -140,6 +140,71 @@ def test_receipts_endpoint_lists_records(client):
     assert body["receipts"][0]["category"] == "Food"
 
 
+def test_serves_frontend_index_at_root(client):
+    # The backend serves the frontend directly so one `python app.py` plus
+    # one browser tab is enough -- no separate static server needed.
+    response = client.get("/")
+    assert response.status_code == 200
+    assert b"Smart Receipt Scanner" in response.data
+
+
+def test_serves_frontend_static_assets(client):
+    assert client.get("/analytics.html").status_code == 200
+    assert client.get("/style.css").status_code == 200
+
+
+# --- Correcting and removing records (OCR is ~61% accurate, so this ------
+# --- is the user's way to fix what the parser got wrong) -----------------
+
+def test_patch_updates_amount_and_category(client):
+    record = store.add(10.0, "Food")
+    response = client.patch(
+        f"/receipts/{record['id']}",
+        json={"amount": 12.5, "category": "Groceries"},
+    )
+    assert response.status_code == 200
+    body = response.get_json()
+    assert body["amount"] == 12.5
+    assert body["category"] == "Groceries"
+
+
+def test_patch_only_updates_fields_provided(client):
+    record = store.add(10.0, "Food")
+    response = client.patch(f"/receipts/{record['id']}", json={"category": "Travel"})
+    body = response.get_json()
+    assert body["amount"] == 10.0
+    assert body["category"] == "Travel"
+
+
+def test_patch_rejects_non_numeric_amount(client):
+    record = store.add(10.0, "Food")
+    response = client.patch(f"/receipts/{record['id']}", json={"amount": "lots"})
+    assert response.status_code == 400
+
+
+def test_patch_rejects_empty_body(client):
+    record = store.add(10.0, "Food")
+    response = client.patch(f"/receipts/{record['id']}", json={})
+    assert response.status_code == 400
+
+
+def test_patch_unknown_id_returns_404(client):
+    response = client.patch("/receipts/does-not-exist", json={"amount": 5})
+    assert response.status_code == 404
+
+
+def test_delete_removes_record(client):
+    record = store.add(10.0, "Food")
+    response = client.delete(f"/receipts/{record['id']}")
+    assert response.status_code == 200
+    assert client.get("/receipts").get_json()["receipts"] == []
+
+
+def test_delete_unknown_id_returns_404(client):
+    response = client.delete("/receipts/does-not-exist")
+    assert response.status_code == 404
+
+
 # --- End-to-end tests that really run Tesseract --------------------------
 
 # --- Testing.md case 1: valid receipt -> text + amount + category --------

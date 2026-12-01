@@ -1,10 +1,16 @@
 """Smart Receipt Scanner -- Flask API.
 
 Routes:
-    GET  /health     service + OCR availability
-    POST /ocr        upload a receipt image, get amount + category
-    GET  /analytics  totals across everything processed so far
-    GET  /receipts   the stored records themselves
+    GET    /health         service + OCR availability
+    POST   /ocr            upload a receipt image, get amount + category
+    GET    /analytics      totals across everything processed so far
+    GET    /receipts       the stored records themselves
+    PATCH  /receipts/<id>  correct a record's amount and/or category
+    DELETE /receipts/<id>  remove a record
+
+The backend also serves the frontend (frontend/) as static files, so a single
+`python backend/app.py` plus one browser tab at http://127.0.0.1:5000 is
+enough -- no second terminal running a separate static server.
 """
 import os
 import tempfile
@@ -18,13 +24,21 @@ import extract
 import ocr
 import store
 
+FRONTEND_DIR = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "frontend"
+)
+
 
 def _allowed(filename):
     return os.path.splitext(filename or "")[1].lower() in config.ALLOWED_EXTENSIONS
 
 
+def _valid_amount(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
 def create_app():
-    app = Flask(__name__)
+    app = Flask(__name__, static_folder=FRONTEND_DIR, static_url_path="")
     app.config["MAX_CONTENT_LENGTH"] = config.MAX_UPLOAD_BYTES
 
     origins = (
@@ -34,6 +48,13 @@ def create_app():
     CORS(app, resources={r"/*": {"origins": origins}})
 
     ocr.configure()
+
+    @app.get("/")
+    def index():
+        # Only present when the frontend directory ships alongside the
+        # backend (it does in this repo); a bare API-only deployment just
+        # won't have static_folder populated, and Flask 404s as normal.
+        return app.send_static_file("index.html")
 
     @app.get("/health")
     def health():
@@ -99,6 +120,30 @@ def create_app():
     @app.get("/receipts")
     def receipts():
         return jsonify({"receipts": store.load()})
+
+    @app.patch("/receipts/<record_id>")
+    def update_receipt(record_id):
+        body = request.get_json(silent=True) or {}
+        amount = body.get("amount")
+        category = body.get("category")
+
+        if amount is not None and not _valid_amount(amount):
+            return jsonify({"error": "amount must be a number"}), 400
+        if category is not None and not isinstance(category, str):
+            return jsonify({"error": "category must be a string"}), 400
+        if amount is None and category is None:
+            return jsonify({"error": "nothing to update"}), 400
+
+        updated = store.update(record_id, amount=amount, category=category)
+        if updated is None:
+            return jsonify({"error": "receipt not found"}), 404
+        return jsonify(updated)
+
+    @app.delete("/receipts/<record_id>")
+    def delete_receipt(record_id):
+        if not store.delete(record_id):
+            return jsonify({"error": "receipt not found"}), 404
+        return jsonify({"deleted": record_id})
 
     @app.errorhandler(413)
     def too_large(_exc):

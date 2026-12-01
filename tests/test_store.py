@@ -79,3 +79,35 @@ def test_store_survives_a_reload():
     assert store.load()[0]["amount"] == 42.0
     # Re-reading from disk returns the same content.
     assert json.load(open(config.DATA_FILE, encoding="utf-8"))[0]["amount"] == 42.0
+
+
+def test_update_changes_amount_and_category():
+    record = store.add(10.0, "Food")
+    updated = store.update(record["id"], amount=12.5, category="Groceries")
+    assert updated["amount"] == 12.5
+    assert updated["category"] == "Groceries"
+    assert store.load()[0]["amount"] == 12.5
+
+
+def test_update_leaves_unspecified_fields_alone():
+    record = store.add(10.0, "Food")
+    store.update(record["id"], category="Travel")
+    assert store.load()[0]["amount"] == 10.0
+    assert store.load()[0]["category"] == "Travel"
+
+
+def test_update_unknown_id_returns_none():
+    assert store.update("does-not-exist", amount=1.0) is None
+
+
+def test_delete_removes_only_the_matching_record():
+    keep = store.add(10.0, "Food")
+    gone = store.add(20.0, "Travel")
+    assert store.delete(gone["id"]) is True
+    remaining = store.load()
+    assert len(remaining) == 1
+    assert remaining[0]["id"] == keep["id"]
+
+
+def test_delete_unknown_id_returns_false():
+    assert store.delete("does-not-exist") is False
