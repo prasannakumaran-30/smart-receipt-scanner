@@ -321,3 +321,63 @@ airtight, since some of the failures studied may have come from that split.
 **Future parser changes should be designed on the 500-receipt train split only
 and scored once on the 126-receipt test split**, so the reported number is a
 genuine out-of-sample estimate.
+
+
+---
+
+# EasyOCR: slower, heavier, and less accurate (negative result)
+
+Tested whether a different recognition engine could recover the receipts
+where Tesseract never reads the total. EasyOCR's boxes were regrouped into
+visual rows by geometry before parsing, so the parser saw lines comparable to
+Tesseract's — otherwise the comparison would be unfair to EasyOCR.
+
+## Accuracy (paired, same parser, all 625 receipts)
+
+| OCR | Exact match | fixed | broke | p | Verdict |
+|---|---:|---:|---:|---:|---|
+| Tesseract fast, psm 6 (**default**) | **61.4%** | — | — | — | — |
+| Tesseract best, psm 6 | 61.6% | 60 | 59 | 1.000 | no real difference |
+| EasyOCR 1.7.2, CPU | 55.4% | 78 | 116 | 0.008 | **worse** |
+
+The reason is visible in the ceiling. EasyOCR fails to produce the total's
+digits anywhere on **25.0%** of receipts, against **15.2%** for Tesseract fast.
+It also misreads decimal points far more often (`14-10`, `7,60`) — reading
+its failures is what produced the decimal-repair rule above, which turned out
+to help Tesseract more than EasyOCR.
+
+## Speed and footprint (same 40 receipts, sequential, idle machine, 2 cores)
+
+| Engine | Median | p90 | Peak memory |
+|---|---:|---:|---:|
+| Tesseract fast | 0.43s | 1.41s | 377 MB |
+| Tesseract best | 1.19s | 2.40s | 386 MB |
+| EasyOCR (CPU) | 7.60s | 21.1s | 5,235 MB |
+
+Plus a ~2.5 GB PyTorch install. Against `docs/SRS.md`, EasyOCR breaks NFR1
+(OCR within 5 seconds) at the median and NFR3 (runs on a 4 GB machine)
+outright.
+
+## Decision
+
+Not shipped, not even as an optional backend. A pluggable backend was only
+worth its complexity if the second engine won on accuracy; it lost on every
+axis measured.
+
+## One thing worth noting for later
+
+The engines fail on *different* receipts. Tesseract alone gets 116 right that
+EasyOCR misses, and EasyOCR gets 78 that Tesseract misses. Picking whichever
+is right, if one could tell, would score **73.9%**. Nobody can tell from the
+output alone, so this is an upper bound for an ensemble, not a result — but it
+shows the OCR errors are not simply "hard receipts". A cheap agreement check
+(run both, trust the answer when they agree) might be worth a look, at the
+cost of EasyOCR's footprint.
+
+## Reproducing
+
+```bash
+python benchmark/ocr_easy.py /path/to/SROIE/data easy.json      # ~1 hour on 2 cores
+python -I benchmark/compare.py cache_psm6.json easy.json
+python benchmark/latency.py /path/to/SROIE/data 40 [/path/to/tessdata_best]
+```

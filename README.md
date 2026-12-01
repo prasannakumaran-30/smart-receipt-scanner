@@ -75,6 +75,7 @@ frontend/
   style.css        shared styles
 tests/             pytest suite (59 tests)
 benchmark/         SROIE accuracy benchmark + results
+notebooks/         LayoutLMv3 comparison (run on free Colab GPU)
 docs/              SRS, design, testing and report documents
 ```
 
@@ -170,6 +171,8 @@ category and original filename are recorded.
 - Categories are keyword rules, not a trained classifier, so an unrecognized
   merchant falls to `Others`.
 - OCR quality drives everything; a blurred or skewed photo may yield no total.
+- EasyOCR was benchmarked as an alternative engine and lost on accuracy
+  (55.4%), speed (7.6s median) and memory (5 GB), so Tesseract stays.
 - Accuracy is 61.4%, not 95%. On about 15% of benchmark receipts OCR never
   produces the true figure at all, capping any rule-based parser at 85.3%.
   Closing the rest needs image preprocessing or a layout-aware model
