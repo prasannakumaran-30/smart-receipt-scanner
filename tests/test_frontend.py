@@ -276,7 +276,7 @@ def benchmark_text():
 
 @pytest.mark.parametrize(
     "claim",
-    ["13.4%", "61.4%", "85.3%", "14.7%", "83.3%", "46.1%", "54.7%"],
+    ["13.4%", "61.4%", "85.3%", "14.7%", "83.3%", "46.1%", "54.7%", "96.0%", "86.5%"],
 )
 def test_landing_figures_appear_in_the_benchmark(claim, benchmark_text):
     """Every percentage quoted on the landing page must be in results.md."""

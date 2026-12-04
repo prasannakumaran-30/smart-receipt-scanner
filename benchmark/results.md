@@ -381,3 +381,67 @@ python benchmark/ocr_easy.py /path/to/SROIE/data easy.json      # ~1 hour on 2 c
 python -I benchmark/compare.py cache_psm6.json easy.json
 python benchmark/latency.py /path/to/SROIE/data 40 [/path/to/tessdata_best]
 ```
+
+---
+
+# LayoutLMv3: a genuine win over rules, but OCR still dominates
+
+The notebook comparison planned in the previous section
+(`notebooks/layoutlm_sroie.ipynb`) has now been run. Same 500/126 split, seed
+42, as the OCR-bottleneck measurement above.
+
+| # | System | OCR source | Exact match |
+|---|---|---|---:|
+| 1 | Rules (shipped app) | Tesseract, psm 6 | 65.9% |
+| 2 | Rules | dataset's corrected OCR | 86.5% |
+| 3 | LayoutLMv3 (fine-tuned) | dataset's corrected OCR | **96.0%** |
+
+(Row 1 reads 65.9% here, not 61.4%, because this is the 126-receipt test
+split rather than all 625 — the earlier section flagged this variance would
+happen.)
+
+## The prediction was wrong, in the interesting direction
+
+The previous section guessed that 3 ≈ 2 — that a layout-aware model, fed the
+same clean text as the rules, would add little beyond what the rules already
+extract. It didn't hold: **LayoutLMv3 beats the rules by 9.5 points even on
+identical input** (96.0% vs 86.5%). The model is doing something the regex
+parser structurally cannot — reading position and layout, not just token
+order — and that is worth more than expected.
+
+It does not overturn the bigger finding, though. **OCR quality is still the
+larger lever**: going from Tesseract to clean OCR with the parser held
+constant is worth 20.6 points (65.9% → 86.5%); going from rules to a model on
+top of that clean OCR is worth a further 9.5. Both matter, but OCR matters
+more.
+
+## Why it isn't shipped
+
+96.0% is an upper bound, not a deployable number. LayoutLMv3 here consumes
+the dataset's human-corrected word boxes — the same clean input row 2 also
+used. A deployed version would have to feed it Tesseract's own OCR text and
+box coordinates, which are noisier on both axes than what was measured here.
+The real end-to-end gain from wiring it into the app is unmeasured and likely
+smaller than 9.5pp, possibly much smaller, since Tesseract's own box
+detection was never evaluated as model input.
+
+Against that unknown upside: a ~500MB model, meaningfully slower CPU
+inference than the regex parser, and no GPU in the deployment target. For a
+single-process local tool, that trade isn't worth making on a number that
+hasn't actually been measured end-to-end.
+
+**Not shipped.** The finding is reported here because it changes the earlier
+prediction, not because it changes the roadmap: OCR quality remains the
+highest-leverage next step.
+
+## Reproducing
+
+```
+notebooks/layoutlm_sroie.ipynb   # run on a free Colab T4, ~30-45 min
+```
+
+Pin `transformers==4.57.6` in the notebook's dependency cell. The notebook
+originally used `transformers>=4.40`, which now resolves to a 5.x release
+that dropped the `warmup_ratio` argument from `TrainingArguments` — a fresh
+Colab runtime will fail with `TypeError: unexpected keyword argument
+'warmup_ratio'` until the version is pinned.

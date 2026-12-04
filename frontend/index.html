@@ -169,7 +169,7 @@
     <section class="section">
       <div class="section-head">
         <h2>What the measurements changed</h2>
-        <span class="section-note">three times the obvious answer was wrong</span>
+        <span class="section-note">four times the obvious answer was wrong</span>
       </div>
 
       <div class="findings">
@@ -205,6 +205,19 @@
             fixing decimal points.
           </p>
         </div>
+
+        <div class="finding">
+          <h3 class="finding-title">A transformer beats the rules &mdash; just not enough to ship</h3>
+          <p class="finding-body">
+            The expectation was that a layout-aware model, reading the same
+            clean text as the rules, would add little. It didn't hold: a
+            fine-tuned LayoutLMv3 scored 96.0% against the parser's 86.5% on
+            identical input, a real 9.5-point gap. It still isn't in the app
+            &mdash; that number uses the dataset's corrected OCR, not
+            Tesseract's noisier output, so the actual deployed gain was never
+            measured, against a 500MB model with no GPU to run it on.
+          </p>
+        </div>
       </div>
     </section>
 
@@ -232,6 +245,13 @@
             file on disk
           </span>
           <span class="ledger-figure">by design</span>
+        </div>
+        <div class="ledger-row">
+          <span class="ledger-label">
+            LayoutLMv3 scores 96.0% on clean OCR, but not wired into the app:
+            real-world OCR was never measured as its input
+          </span>
+          <span class="ledger-figure">not shipped</span>
         </div>
       </div>
       <p class="section-body">

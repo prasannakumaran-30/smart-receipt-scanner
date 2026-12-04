@@ -938,11 +938,18 @@ tbody td.num .editable input { text-align: right; }
 
 .findings {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 0;
 }
-.finding { padding: 0 1.75rem 0 0; }
-.finding + .finding { padding-left: 1.75rem; border-left: 1px solid var(--rule); }
+.finding { padding: 0 1.75rem 1.75rem 0; }
+.finding:nth-child(2n) {
+  padding-left: 1.75rem;
+  border-left: 1px solid var(--rule);
+}
+.finding:nth-child(n+3) {
+  padding-top: 1.75rem;
+  border-top: 1px solid var(--rule);
+}
 
 .finding-title {
   margin: 0 0 0.5rem;
@@ -973,8 +980,9 @@ tbody td.num .editable input { text-align: right; }
 @media (max-width: 980px) {
   .steps, .findings { grid-template-columns: 1fr; }
   .step, .finding { padding: 1.25rem 0 0; }
-  .step + .step, .finding + .finding {
+  .step + .step, .finding:nth-child(n+2) {
     padding-left: 0;
+    padding-top: 1.25rem;
     border-left: 0;
     border-top: 1px solid var(--rule);
   }

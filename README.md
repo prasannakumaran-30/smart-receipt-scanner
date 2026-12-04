@@ -193,8 +193,10 @@ category and original filename are recorded.
   (55.4%), speed (7.6s median) and memory (5 GB), so Tesseract stays.
 - Accuracy is 61.4%, not 95%. On about 15% of benchmark receipts OCR never
   produces the true figure at all, capping any rule-based parser at 85.3%.
-  Closing the rest needs image preprocessing or a layout-aware model
-  (LayoutLM, Donut) rather than more regex.
+  A fine-tuned LayoutLMv3 was tested and genuinely beats the rules on clean
+  text (96.0% vs 86.5%), but that number uses the dataset's corrected OCR,
+  not Tesseract's — the real deployed gain is unmeasured, so it isn't shipped.
+  See `benchmark/results.md` for the full comparison.
 - Categories are keyword rules with no quantitative evaluation — unlike total
   extraction, this part is still unmeasured.
 - The JSON store is single-process and has no auth. It suits a local demo, not
