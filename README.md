@@ -3,6 +3,10 @@
 Upload a photo of a receipt; the app OCRs it, works out the total, categorizes
 the expense, and charts your spending by category.
 
+<a href="docs/media/demo.mp4"><img src="docs/media/demo.gif" alt="Smart Receipt Scanner tour: the landing page, a two-receipt scan, the spending ledger and the benchmark results" width="800"></a>
+
+*20-second tour. [Full video with sound](docs/media/demo.mp4).*
+
 Python · Flask · Tesseract OCR
 
 **Total-extraction accuracy: 61.4% exact match on the SROIE benchmark** (626
