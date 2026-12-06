@@ -69,17 +69,20 @@ backend/
   categorize.py    keyword-based expense categories
   store.py         atomic JSON record of processed receipts
 frontend/
-  index.html       landing page
+  index.html       landing page: a full-screen hero over a looping capture
+                   of the app, then the benchmark story
   scan.html        batch drag-and-drop upload, per-file progress, results
   analytics.html   the ledger: summary figures, category line items with a
                    ruled total, spend-per-day and running-total charts,
                    receipt-size distribution and spread, editable table
   config.js        shared API base URL
-  style.css        shared styles, light and dark
-  fonts/           IBM Plex Mono + Instrument Sans, self-hosted
+  site.js          shared reveals, wordmark, hero video, live status dot
+  style.css        shared styles: black, white type, one neon accent
+  fonts/           Playfair Display + Outfit + Instrument Sans, self-hosted
+  media/           the hero's screen-capture loop and its poster frame
 scripts/
   audit_a11y.mjs   axe-core accessibility audit (needs Node + Chrome)
-tests/             pytest suite (107 tests, +4 real-OCR tests run when
+tests/             pytest suite (132 tests, +4 real-OCR tests run when
                    Tesseract is installed)
 benchmark/         SROIE accuracy benchmark + results
 notebooks/         LayoutLMv3 comparison (run on free Colab GPU)
@@ -165,7 +168,7 @@ pip install -r backend/requirements-dev.txt
 pytest
 ```
 
-111 tests covering amount parsing, categorization, the JSON store, every
+136 tests covering amount parsing, categorization, the JSON store, every
 API route, and the frontend's colour tokens, focus styles and page
 structure. Four run the full pipeline through a real Tesseract install on a
 generated receipt image and skip automatically if Tesseract is missing.

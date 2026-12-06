@@ -1,38 +1,54 @@
 /* Smart Receipt Scanner
  * ---------------------
- * The design concept is "the printed ledger". A receipt is already a
- * financial document with a long typographic tradition: monospace
- * figures, labels left, amounts right, rules between sections, one
- * emphasised total. That convention maps onto a spending dashboard
- * exactly, so the structure here comes from rules and alignment rather
- * than from a grid of identical cards.
+ * Black page, white type, one neon accent. The landing opens on a
+ * cinematic first screen -- a looping capture of the app itself under a
+ * serif headline, a pill call to action with a live status dot, and the
+ * product name set enormous across the bottom -- and the app pages carry
+ * the same language: pill controls, serif page titles, hairline rules.
  *
  * Fonts are vendored (frontend/fonts/) rather than pulled from a CDN,
  * because the app's pitch is that nothing leaves your machine.
+ *   Playfair Display -- headlines
+ *   Outfit           -- interface, body copy and every figure (tabular)
+ *   Instrument Sans  -- section titles and the giant wordmark
  */
 
 /* --- Fonts -------------------------------------------------------------- */
 
 @font-face {
-  font-family: "IBM Plex Mono";
+  font-family: "Playfair Display";
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("fonts/ibm-plex-mono-latin-400-normal.woff2") format("woff2");
+  src: url("fonts/playfair-display-latin-400-normal.woff2") format("woff2");
 }
 @font-face {
-  font-family: "IBM Plex Mono";
+  font-family: "Outfit";
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  src: url("fonts/outfit-latin-300-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Outfit";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/outfit-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Outfit";
   font-style: normal;
   font-weight: 500;
   font-display: swap;
-  src: url("fonts/ibm-plex-mono-latin-500-normal.woff2") format("woff2");
+  src: url("fonts/outfit-latin-500-normal.woff2") format("woff2");
 }
 @font-face {
-  font-family: "IBM Plex Mono";
+  font-family: "Outfit";
   font-style: normal;
   font-weight: 600;
   font-display: swap;
-  src: url("fonts/ibm-plex-mono-latin-600-normal.woff2") format("woff2");
+  src: url("fonts/outfit-latin-600-normal.woff2") format("woff2");
 }
 @font-face {
   font-family: "Instrument Sans";
@@ -59,97 +75,66 @@
 /* --- Tokens ------------------------------------------------------------- */
 
 :root {
-  color-scheme: light dark;
+  color-scheme: dark;
 
-  /* Paper and ink. Measured against --paper with the dataviz validator's
-     contrast(): ink 14.48:1, muted 5.16:1, accent 8.70:1. The accent is
-     a document blue and appears only on interactive things -- emphasis
-     everywhere else comes from weight and size, the way a receipt does
-     it, so there is only ever one colour competing for attention. */
-  --paper: #f4f4ef;
-  --paper-2: #eaeae2;
-  --paper-3: #e0e0d6;
-  --ink: #1d2321;
-  --ink-muted: #636862;
-  --rule: #c9c9bd;
-  --rule-strong: #1d2321;
-  --accent: #15467a;
-  --accent-wash: #15467a14;
-  --focus: #15467a;
+  /* Surfaces and ink. Contrast measured against #000 with the dataviz
+     validator's contrast(): ink 21:1, muted 6.08:1, accent 15.49:1.
+     Muted is #8a8a8a rather than a 45% white because that lands at
+     4.4:1 and fails AA for the small text it is used on. */
+  --paper: #000000;
+  --paper-2: #0f0f0f;
+  --paper-3: #1c1c1c;
+  --ink: #ffffff;
+  --ink-muted: #8a8a8a;
+  --rule: #2b2b2b;
+  --rule-strong: #bdbdbd;
+  --hairline: rgb(255 255 255 / 0.18);
 
-  --ok: #1a6b2a;
-  --err: #a32820;
-  --err-wash: #a3282014;
+  /* The one accent. It marks what is live or interactive, and carries the
+     single-series charts: measured at 23.8 dE from the nearest category
+     hue (Utilities), clear of the 15 dE floor, so an accent bar never
+     reads as a category. */
+  --accent: #39ff14;
+  --accent-wash: #39ff141f;
+  --accent-glow: rgb(57 255 20 / 0.45);
+  --focus: #39ff14;
 
-  /* Categorical ramp, light mode, from the dataviz reference palette and
-     re-validated against --paper: lightness band, chroma floor, adjacent
-     CVD (worst 11.8 protan) and normal-vision separation (worst 20.5)
-     all pass. Four slots sit under 3:1 on paper, which the skill allows
-     only with relief -- every category here carries a visible name and
-     amount, and the receipts table repeats the data, so that is met.
+  --ok: #39ff14;
+  --err: #ff6b5e;
+  --err-wash: #ff6b5e1a;
 
-     Fixed order, matching backend/categorize.py plus the Others
-     fallback. Never cycled, never reassigned per dataset: a category
-     keeps its colour everywhere it appears. */
-  --series-1: #257de0; /* Food */
-  --series-2: #f47230; /* Groceries */
-  --series-3: #00b894; /* Travel */
-  --series-4: #f2a600; /* Entertainment */
-  --series-5: #ee7fac; /* Shopping */
-  --series-6: #008a17; /* Utilities */
-  --series-7: #6a4ce2; /* Health */
-  --series-8: #ec4647; /* Others */
+  /* Categorical ramp from the dataviz reference's dark set, validated
+     against #000: lightness band, chroma floor, adjacent CVD (worst 10.1
+     deutan), normal-vision separation (worst 21.1) and 3:1 contrast all
+     pass. Fixed order, matching backend/categorize.py plus the Others
+     fallback; never cycled, never reassigned per dataset. */
+  --series-1: #338ced; /* Food */
+  --series-2: #e76624; /* Groceries */
+  --series-3: #00a888; /* Travel */
+  --series-4: #d28e05; /* Entertainment */
+  --series-5: #e24d8b; /* Shopping */
+  --series-6: #0aac23; /* Utilities */
+  --series-7: #9887ef; /* Health */
+  --series-8: #eb6263; /* Others */
 
-  /* Type. Mono carries every figure and label, because alignment of
-     numerals is the whole point of a ledger; the sans is for running
-     prose only. */
-  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --sans: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --serif: "Playfair Display", Georgia, serif;
+  --sans: "Outfit", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --display: "Instrument Sans", -apple-system, system-ui, sans-serif;
 
-  /* Perfect-fourth-ish scale off a 16px base. */
-  --t-xs: 0.75rem;
-  --t-sm: 0.8125rem;
-  --t-base: 0.9375rem;
-  --t-md: 1.125rem;
-  --t-lg: 1.5rem;
+  --t-xs: 0.78rem;
+  --t-sm: 0.875rem;
+  --t-base: 0.95rem;
+  --t-md: 1.1rem;
+  --t-lg: 1.4rem;
   --t-xl: 2rem;
-  --t-2xl: 2.75rem;
-  --t-3xl: 3.25rem;
+  --t-2xl: 2.8rem;
 
-  --gutter: 1.75rem;
+  --pill: 9999px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-reveal: cubic-bezier(0.05, 0.9, 0.1, 1);
+
+  --gutter: 20px;
   --measure: 60ch;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    /* Chosen for dark, not flipped. The surfaces are a deep ink rather
-       than an inverted paper, and the series ramp is the dark-mode set
-       from the same reference, validated against --paper (#171a19):
-       worst adjacent CVD 10.1, normal-vision 21.1. */
-    --paper: #171a19;
-    --paper-2: #1f2322;
-    --paper-3: #2a2f2d;
-    --ink: #ebece7;
-    --ink-muted: #9aa09a;
-    --rule: #3a403d;
-    --rule-strong: #ebece7;
-    --accent: #7fb2ef;
-    --accent-wash: #7fb2ef1f;
-    --focus: #9cc6f7;
-
-    --ok: #4ec46a;
-    --err: #f07167;
-    --err-wash: #f071671f;
-
-    --series-1: #338ced;
-    --series-2: #e76624;
-    --series-3: #00a888;
-    --series-4: #d28e05;
-    --series-5: #e24d8b;
-    --series-6: #0aac23;
-    --series-7: #9887ef;
-    --series-8: #eb6263;
-  }
 }
 
 * { box-sizing: border-box; }
@@ -160,16 +145,13 @@ body {
   margin: 0;
   background: var(--paper);
   color: var(--ink);
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: var(--t-base);
+  font-weight: 400;
   line-height: 1.55;
   font-variant-numeric: tabular-nums;
-  font-feature-settings: "tnum";
   -webkit-font-smoothing: antialiased;
 }
-
-/* Running prose is the one place the sans appears. */
-p, .prose { font-family: var(--sans); }
 
 [hidden] { display: none !important; }
 
@@ -183,85 +165,112 @@ p, .prose { font-family: var(--sans); }
   border: 0;
 }
 
-/* --- Masthead ----------------------------------------------------------- */
-/* A rule under the masthead, not a filled bar: the page should read as a
-   printed sheet, and a solid header band is the dashboard-chrome default. */
+/* --- Masthead (app pages) ----------------------------------------------- */
 
 .masthead {
   display: flex;
-  align-items: baseline;
-  gap: var(--gutter);
+  align-items: center;
+  gap: 1.5rem;
   flex-wrap: wrap;
   max-width: 1200px;
   margin: 0 auto;
-  padding: 1.5rem var(--gutter) 0.9rem;
-  border-bottom: 1.5px solid var(--rule-strong);
+  padding: 1.25rem var(--gutter);
 }
 
 .wordmark {
-  font-size: var(--t-base);
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-family: var(--display);
+  font-size: var(--t-md);
+  font-weight: 500;
+  letter-spacing: -0.015em;
   margin: 0;
 }
 .wordmark a { color: inherit; text-decoration: none; }
 
-nav { display: flex; gap: 1.25rem; margin-left: auto; }
+.masthead nav {
+  display: flex;
+  gap: 0.35rem;
+  margin-left: auto;
+  padding: 0.3rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--pill);
+}
 
-nav a {
+.masthead nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
   color: var(--ink-muted);
   text-decoration: none;
   font-size: var(--t-sm);
-  padding-bottom: 2px;
-  border-bottom: 1.5px solid transparent;
+  letter-spacing: 0.02em;
+  padding: 0.4rem 0.95rem;
+  border-radius: var(--pill);
+  transition: color 0.3s var(--ease-out), background 0.3s var(--ease-out);
 }
-nav a:hover { color: var(--ink); }
-nav a[aria-current="page"] {
-  color: var(--ink);
-  border-bottom-color: var(--accent);
-}
+.masthead nav a:hover { color: var(--ink); }
+.masthead nav a[aria-current="page"] { color: var(--paper); background: var(--ink); }
 
 main {
   max-width: 1200px;
   margin: 0 auto;
-  padding: 0 var(--gutter) 4rem;
+  padding: 0 var(--gutter) 5rem;
 }
-main.narrow { max-width: 860px; }
+main.narrow { max-width: 900px; }
 
-/* --- Ruled sections ----------------------------------------------------- */
-/* The structural device of the whole design. A section is a heading, a
-   rule, and its contents -- no box, no shadow, no radius. */
+/* --- Page titles ---------------------------------------------------------- */
 
-.section { padding-top: 2.25rem; }
+.page-title {
+  font-family: var(--serif);
+  font-size: clamp(2.1rem, 5vw, var(--t-2xl));
+  font-weight: 400;
+  line-height: 1.12;
+  letter-spacing: -0.015em;
+  margin: 2.5rem 0 0.6rem;
+  text-shadow: 0 4px 30px rgb(0 0 0 / 0.5);
+}
+.page-lede {
+  color: var(--ink-muted);
+  font-size: var(--t-md);
+  font-weight: 300;
+  max-width: 52ch;
+  margin: 0 0 1rem;
+}
+
+/* --- Sections ------------------------------------------------------------- */
+/* Title left, note right, a thin divider under both -- the reference's
+   footer pattern, reused as the page's one structural device. */
+
+.section { padding-top: 3rem; }
 
 .section-head {
   display: flex;
-  align-items: baseline;
+  align-items: flex-end;
+  justify-content: space-between;
   gap: 1rem;
-  border-bottom: 1px solid var(--rule);
-  padding-bottom: 0.45rem;
-  margin-bottom: 1.1rem;
+  border-bottom: 1px solid var(--hairline);
+  padding: 0 0 1rem;
+  margin-bottom: 1.4rem;
 }
 
 .section-head h1,
 .section-head h2 {
   margin: 0;
-  font-size: var(--t-xs);
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-family: var(--display);
+  font-size: var(--t-lg);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
 }
 
 .section-note {
   margin-left: auto;
-  font-size: var(--t-xs);
+  font-size: var(--t-sm);
   color: var(--ink-muted);
+  letter-spacing: 0.02em;
+  text-align: right;
 }
 
-/* --- Ledger rows -------------------------------------------------------- */
-/* Label left, figure right, the gap between them doing the work. This is
-   the receipt's own layout and it is reused for the summary, the
-   category breakdown and the queue. */
+/* --- Ledger rows ---------------------------------------------------------- */
 
 .ledger { width: 100%; }
 
@@ -270,97 +279,87 @@ main.narrow { max-width: 860px; }
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
   gap: 1rem;
-  padding: 0.4rem 0;
+  padding: 0.55rem 0;
 }
-
 .ledger-row + .ledger-row { border-top: 1px solid var(--rule); }
 
 .ledger-label { color: var(--ink-muted); font-size: var(--t-sm); }
 .ledger-figure { font-weight: 500; white-space: nowrap; }
 
-/* The closing total: double rule above, the way a receipt prints it. */
+/* The closing total keeps the receipt's double rule. */
 .ledger-total {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
   gap: 1rem;
-  margin-top: 0.5rem;
-  padding-top: 0.55rem;
+  margin-top: 0.6rem;
+  padding-top: 0.7rem;
   border-top: 3px double var(--rule-strong);
-  font-weight: 600;
+  font-weight: 500;
 }
-.ledger-total .ledger-label {
-  color: var(--ink);
-  font-size: var(--t-xs);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.ledger-total .ledger-figure { font-size: var(--t-md); }
+.ledger-total .ledger-label { color: var(--ink); font-size: var(--t-sm); letter-spacing: 0.04em; }
+.ledger-total .ledger-figure { font-size: var(--t-lg); }
 
-/* --- Summary figures ---------------------------------------------------- */
-/* Four figures on one baseline, separated by rules rather than boxed.
-   The first is the headline and is set much larger: a receipt does not
-   give equal weight to every line, and neither should this. */
+/* --- Summary figures ------------------------------------------------------ */
 
 .summary {
   display: grid;
   grid-template-columns: 1.6fr 1fr 1fr 1.2fr;
   gap: 0;
-  padding-top: 1.75rem;
+  padding-top: 2rem;
 }
 
-.figure { padding: 0 1.5rem; border-left: 1px solid var(--rule); }
+.figure { padding: 0 1.5rem; border-left: 1px solid var(--hairline); }
 .figure:first-child { padding-left: 0; border-left: 0; }
 .figure:last-child { padding-right: 0; }
 
 .figure-label {
-  font-size: var(--t-xs);
+  font-size: var(--t-sm);
   color: var(--ink-muted);
-  margin-bottom: 0.3rem;
+  margin-bottom: 0.35rem;
+  letter-spacing: 0.02em;
 }
 .figure-value {
   font-size: var(--t-xl);
-  font-weight: 600;
+  font-weight: 400;
   letter-spacing: -0.02em;
   line-height: 1.1;
 }
-.figure.lead .figure-value { font-size: var(--t-2xl); }
-.figure-value.is-text { letter-spacing: -0.01em; }
+.figure.lead .figure-value {
+  font-family: var(--serif);
+  font-size: var(--t-2xl);
+  letter-spacing: -0.015em;
+}
+.figure-value.is-text { font-family: var(--display); letter-spacing: -0.015em; }
 
-/* --- Category breakdown ------------------------------------------------- */
-/* Literally a receipt's line items: swatch, name, bar, amount, share.
-   The bar is a magnitude cue inside the row rather than a separate
-   chart, so the list reads top to bottom like printed items. */
+/* --- Category breakdown --------------------------------------------------- */
 
 .items { width: 100%; }
 
 .item {
   display: grid;
-  grid-template-columns: 10px minmax(5.5rem, 7rem) minmax(0, 1fr) auto auto;
+  grid-template-columns: 10px minmax(5.5rem, 7.5rem) minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.45rem 0;
+  gap: 0.85rem;
+  padding: 0.6rem 0;
 }
 .item + .item { border-top: 1px solid var(--rule); }
 
-.item-swatch { width: 10px; height: 10px; border-radius: 2px; }
+.item-swatch { width: 10px; height: 10px; border-radius: 50%; }
 .item-name { font-size: var(--t-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.item-bar { height: 7px; background: var(--paper-2); position: relative; }
-.item-bar-fill { display: block; height: 100%; min-width: 2px; }
+.item-bar { height: 6px; background: var(--paper-3); position: relative; border-radius: var(--pill); overflow: hidden; }
+.item-bar-fill { display: block; height: 100%; min-width: 2px; border-radius: var(--pill); }
 
 .item-amount { font-size: var(--t-sm); font-weight: 500; text-align: right; min-width: 7rem; }
 .item-share { font-size: var(--t-xs); color: var(--ink-muted); text-align: right; min-width: 3rem; }
 
-/* --- Charts ------------------------------------------------------------- */
-/* Plot areas, not cards. The accent carries the time charts: there is no
-   category chart sharing their row any more, and each one states what it
-   measures in its heading, so colour is never the only cue. */
+/* --- Charts --------------------------------------------------------------- */
 
 .plots {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 2.5rem;
+  gap: 3rem;
 }
 
 .plot { min-width: 0; }
@@ -373,16 +372,16 @@ main.narrow { max-width: 860px; }
   overflow: visible;
 }
 
-.chart .bar { fill: var(--accent); cursor: pointer; transition: fill 0.12s ease; }
+.chart .bar { fill: var(--accent); cursor: pointer; transition: fill 0.15s ease; }
 .chart .bar:hover { fill: var(--ink); }
 
-.chart .axis-label { fill: var(--ink-muted); font-size: 12px; font-family: var(--mono); }
-.chart .value-label { fill: var(--ink); font-size: 12px; font-weight: 600; font-family: var(--mono); }
-.chart .baseline { stroke: var(--rule-strong); stroke-width: 1; }
+.chart .axis-label { fill: var(--ink-muted); font-size: 12px; font-family: var(--sans); }
+.chart .value-label { fill: var(--ink); font-size: 12px; font-weight: 500; font-family: var(--sans); }
+.chart .baseline { stroke: var(--rule-strong); stroke-width: 1; opacity: 0.6; }
 .chart .gridline { stroke: var(--rule); stroke-width: 1; stroke-dasharray: 2 4; }
 
 .chart .area-fill { fill: var(--accent); opacity: 0.1; }
-.chart .trend-line { stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.chart .trend-line { stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; fill: none; }
 .chart .trend-dot { fill: var(--accent); stroke: var(--paper); stroke-width: 2; }
 .chart .crosshair { stroke: var(--ink-muted); stroke-width: 1; stroke-dasharray: 3 3; }
 
@@ -391,15 +390,16 @@ main.narrow { max-width: 860px; }
   pointer-events: none;
   background: var(--ink);
   color: var(--paper);
-  padding: 0.3rem 0.55rem;
+  padding: 0.35rem 0.8rem;
+  border-radius: var(--pill);
   font-size: var(--t-xs);
-  font-family: var(--mono);
+  font-family: var(--sans);
   z-index: 20;
   transform: translate(-50%, -140%);
   white-space: nowrap;
 }
 .chart-tooltip .tt-value { font-weight: 600; }
-.chart-tooltip .tt-label { opacity: 0.75; margin-left: 0.4rem; }
+.chart-tooltip .tt-label { opacity: 0.7; margin-left: 0.4rem; }
 
 .chart-empty {
   display: flex;
@@ -412,101 +412,156 @@ main.narrow { max-width: 860px; }
   border-top: 1px solid var(--rule);
 }
 
-/* --- Filters ------------------------------------------------------------ */
+/* --- Filters -------------------------------------------------------------- */
 
 .filters {
   display: flex;
   align-items: center;
-  gap: 1.25rem;
+  gap: 1rem;
   flex-wrap: wrap;
   padding-top: 1.25rem;
 }
 
-.segmented { display: flex; }
+.segmented {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--pill);
+}
 
 .chip {
   background: transparent;
   color: var(--ink-muted);
   border: 0;
-  border-bottom: 2px solid transparent;
-  padding: 0.2rem 0;
-  margin-right: 1rem;
-  font-family: var(--mono);
+  padding: 0.4rem 0.95rem;
+  border-radius: var(--pill);
+  font-family: var(--sans);
   font-size: var(--t-sm);
+  font-weight: 400;
+  box-shadow: none;
   cursor: pointer;
+  transition: color 0.3s var(--ease-out), background 0.3s var(--ease-out);
 }
-.chip:last-child { margin-right: 0; }
-.chip:hover { color: var(--ink); }
-.chip[aria-pressed="true"] {
-  color: var(--ink);
-  font-weight: 600;
-  border-bottom-color: var(--accent);
-}
+.chip:hover { color: var(--ink); background: transparent; border-color: transparent; transform: none; }
+.chip[aria-pressed="true"],
+.chip[aria-pressed="true"]:hover { color: var(--paper); background: var(--ink); }
 
 select {
-  background: transparent;
+  background: var(--paper);
   color: var(--ink);
-  border: 0;
-  border-bottom: 1px solid var(--rule-strong);
-  border-radius: 0;
-  padding: 0.2rem 0.1rem;
-  font-family: var(--mono);
+  border: 1px solid var(--hairline);
+  border-radius: var(--pill);
+  padding: 0.55rem 1rem;
+  font-family: var(--sans);
   font-size: var(--t-sm);
   cursor: pointer;
 }
 
-/* --- Buttons ------------------------------------------------------------ */
-/* Solid ink for the primary action, a ruled box for the secondary. No
-   radius anywhere: the page is printed, and rounded corners are the
-   card-kit signature this design is getting away from. */
+/* --- Buttons -------------------------------------------------------------- */
+/* The reference's pill: black, a hairline border, inverting to white on
+   hover and lifting two pixels. Ghost drops the border for secondary
+   actions so the primary one is the only outlined control in a group. */
 
 button, .button {
-  display: inline-block;
-  background: var(--ink);
-  color: var(--paper);
-  border: 1.5px solid var(--ink);
-  border-radius: 0;
-  padding: 0.5rem 1.1rem;
-  font-family: var(--mono);
-  font-size: var(--t-sm);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--hairline);
+  border-radius: var(--pill);
+  padding: 0.75rem 1.6rem;
+  font-family: var(--sans);
+  font-size: var(--t-base);
   font-weight: 500;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
   cursor: pointer;
   text-decoration: none;
-  transition: background 0.12s ease, color 0.12s ease;
+  box-shadow: 0 4px 25px rgb(0 0 0 / 0.4);
+  transition: all 0.3s var(--ease-out);
 }
-button:hover, .button:hover { background: var(--accent); border-color: var(--accent); }
-button:disabled { opacity: 0.35; cursor: not-allowed; }
-button:disabled:hover { background: var(--ink); border-color: var(--ink); }
-
-button.ghost, .button.ghost {
-  background: transparent;
-  color: var(--ink);
-  border-color: var(--rule-strong);
-}
-button.ghost:hover, .button.ghost:hover {
+button:hover, .button:hover {
   background: var(--ink);
   color: var(--paper);
   border-color: var(--ink);
+  transform: translateY(-2px);
+}
+button:active, .button:active { transform: translateY(0); }
+button:disabled { opacity: 0.35; cursor: not-allowed; }
+button:disabled:hover {
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--hairline);
+  transform: none;
+}
+
+button.ghost, .button.ghost {
+  border-color: transparent;
+  color: var(--ink-muted);
+  box-shadow: none;
+}
+button.ghost:hover, .button.ghost:hover {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--hairline);
 }
 
 button.plain {
   background: transparent;
   border: 0;
   color: var(--ink-muted);
-  padding: 0.2rem 0.3rem;
+  padding: 0.2rem 0.35rem;
   font-size: var(--t-xs);
   text-decoration: underline;
   text-underline-offset: 3px;
+  box-shadow: none;
 }
-button.plain:hover { background: transparent; color: var(--err); }
+button.plain:hover { background: transparent; color: var(--err); transform: none; }
 
-a { color: var(--accent); text-underline-offset: 3px; }
+a { color: var(--ink); text-underline-offset: 3px; text-decoration-color: var(--accent); }
 
-/* --- Focus -------------------------------------------------------------- */
+/* The live dot: pulsing core, expanding wave. Used on the landing CTA and
+   on the scan button while it has work queued. */
+.blinking-dot {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  background-color: var(--accent);
+  border-radius: 50%;
+  position: relative;
+  display: inline-block;
+  animation: pulse-glow 2s infinite ease-in-out;
+}
+.blinking-dot::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  background-color: var(--accent-glow);
+  border-radius: 50%;
+  animation: wave-expand 2s infinite ease-in-out;
+}
+/* No server, or no OCR: the dot stops claiming the app is live. */
+.blinking-dot.is-offline { background-color: var(--ink-muted); animation: none; opacity: 0.6; }
+.blinking-dot.is-offline::after { display: none; }
+button:disabled .blinking-dot { animation: none; opacity: 0.4; }
+button:disabled .blinking-dot::after { display: none; }
+
+@keyframes pulse-glow {
+  0%, 100% { opacity: 0.5; transform: scale(0.85); box-shadow: 0 0 4px rgb(57 255 20 / 0.3); }
+  50% { opacity: 1; transform: scale(1.1); box-shadow: 0 0 12px rgb(57 255 20 / 0.9); }
+}
+@keyframes wave-expand {
+  0% { transform: scale(0.6); opacity: 0.9; }
+  100% { transform: scale(2.3); opacity: 0; }
+}
+
+/* --- Focus ---------------------------------------------------------------- */
 
 :where(a, button, select, input, [tabindex]):focus-visible {
   outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 .chart rect:focus-visible {
   outline: none;
@@ -520,14 +575,15 @@ a { color: var(--accent); text-underline-offset: 3px; }
   left: -9999px;
   background: var(--ink);
   color: var(--paper);
-  padding: 0.6rem 1rem;
-  z-index: 50;
+  padding: 0.6rem 1.1rem;
+  border-radius: var(--pill);
+  z-index: 100000;
   text-decoration: none;
   font-size: var(--t-sm);
 }
 .skip-link:focus { left: 1rem; top: 1rem; }
 
-/* --- Table -------------------------------------------------------------- */
+/* --- Table ---------------------------------------------------------------- */
 
 .table-wrap { overflow-x: auto; }
 
@@ -538,82 +594,81 @@ table {
 }
 thead th {
   text-align: left;
-  font-weight: 500;
+  font-weight: 400;
   font-size: var(--t-xs);
+  letter-spacing: 0.03em;
   color: var(--ink-muted);
-  padding: 0 0.6rem 0.45rem;
-  border-bottom: 1px solid var(--rule-strong);
+  padding: 0 0.6rem 0.6rem;
+  border-bottom: 1px solid var(--hairline);
 }
 thead th:first-child, tbody td:first-child { padding-left: 0; }
 thead th.num, tbody td.num { text-align: right; }
 tbody td {
-  padding: 0.45rem 0.6rem;
+  padding: 0.6rem;
   border-bottom: 1px solid var(--rule);
   vertical-align: middle;
 }
+tbody tr { transition: background 0.2s ease; }
 tbody tr:hover { background: var(--paper-2); }
 
-.cat-tag { display: inline-flex; align-items: center; gap: 0.45rem; font-size: var(--t-sm); }
-.cat-tag .dot { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+.cat-tag { display: inline-flex; align-items: center; gap: 0.5rem; font-size: var(--t-sm); }
+.cat-tag .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
 
 .editable { cursor: pointer; }
-.editable:hover { text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px; }
+.editable:hover { text-decoration: underline; text-decoration-style: dotted; text-decoration-color: var(--accent); text-underline-offset: 3px; }
 .editable input, .editable select {
   background: var(--paper);
   color: var(--ink);
-  border: 0;
-  border-bottom: 1.5px solid var(--accent);
-  border-radius: 0;
-  padding: 0.1rem 0.2rem;
-  font-family: var(--mono);
+  border: 1px solid var(--accent);
+  border-radius: var(--pill);
+  padding: 0.2rem 0.6rem;
+  font-family: var(--sans);
   font-size: var(--t-sm);
   width: 100%;
 }
 tbody td.num .editable input { text-align: right; }
 
-/* --- Banners ------------------------------------------------------------ */
-/* A rule on the leading edge rather than a tinted rounded box. */
+/* --- Banners -------------------------------------------------------------- */
 
 .banner {
-  border-left: 3px solid var(--rule-strong);
-  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  padding: 0.8rem 1.1rem;
   margin-top: 1.25rem;
   font-size: var(--t-sm);
   background: var(--paper-2);
 }
-.banner.error { border-left-color: var(--err); color: var(--err); background: var(--err-wash); }
-.banner.ok { border-left-color: var(--ok); background: var(--accent-wash); }
+.banner.error { border-color: var(--err); color: var(--err); background: var(--err-wash); }
+.banner.ok { border-color: var(--accent); background: var(--accent-wash); }
 .banner a { color: inherit; font-weight: 600; }
 
-/* --- Empty states ------------------------------------------------------- */
+/* --- Empty states --------------------------------------------------------- */
 
-/* The rule runs the full width like every other section rule; only the
-   text inside is held to a readable measure. Putting max-width on the
-   container itself left a short rule dangling mid-page. */
 .empty-state {
   padding: 3.5rem 0;
-  border-top: 1px solid var(--rule);
+  border-top: 1px solid var(--hairline);
 }
 .empty-state h2 {
-  margin: 0 0 0.5rem;
-  font-size: var(--t-md);
-  font-weight: 600;
+  margin: 0 0 0.6rem;
+  font-family: var(--serif);
+  font-size: var(--t-xl);
+  font-weight: 400;
 }
 .empty-state p {
-  margin: 0 0 1.5rem;
+  margin: 0 0 1.6rem;
   color: var(--ink-muted);
   font-size: var(--t-base);
   max-width: 48ch;
 }
 
-/* --- Skeletons ---------------------------------------------------------- */
+/* --- Skeletons ------------------------------------------------------------ */
 
-.skeleton { background: var(--paper-2); position: relative; overflow: hidden; }
+.skeleton { background: var(--paper-2); position: relative; overflow: hidden; border-radius: 8px; }
 .skeleton::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, transparent, rgb(0 0 0 / 0.04), transparent);
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.06), transparent);
   animation: shimmer 1.4s ease-in-out infinite;
 }
 @keyframes shimmer {
@@ -629,127 +684,457 @@ tbody td.num .editable input { text-align: right; }
 .skel-line:nth-child(4) { width: 47%; }
 .skel-line:nth-child(5) { width: 31%; }
 
-/* --- Landing ------------------------------------------------------------ */
+/* --- Reveals -------------------------------------------------------------- */
+/* site.js wraps each word of a .reveal-words heading, and each letter of a
+   .wordmark-giant, in a mask plus an inner span that slides and un-blurs
+   into place. Without JS the text is simply there. */
 
-.hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(220px, 0.75fr);
-  gap: 4.5rem;
+.word-wrapper {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  padding-bottom: 0.15em;   /* room for descenders */
+  margin-bottom: -0.15em;
+}
+.word-inner {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(105%);
+  filter: blur(20px);
+  animation: word-reveal-mask 1.3s var(--ease-reveal) forwards;
+}
+@keyframes word-reveal-mask {
+  0% { opacity: 0; transform: translateY(105%); filter: blur(20px); }
+  30% { opacity: 1; }
+  100% { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+
+.letter-wrapper {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  line-height: 0.8;
+}
+.letter-inner {
+  display: inline-block;
+  opacity: 0;
+  transform: translateX(-105%);
+  filter: blur(20px);
+  animation: letter-reveal-mask 1.2s var(--ease-reveal) forwards;
+  animation-play-state: paused;
+}
+/* App pages start the letters when the wordmark scrolls into view; the
+   landing starts them on load. */
+.wordmark-giant.is-visible .letter-inner { animation-play-state: running; }
+@keyframes letter-reveal-mask {
+  0% { opacity: 0; transform: translateX(-105%); filter: blur(20px); }
+  25% { opacity: 1; }
+  100% { opacity: 0.95; transform: translateX(0); filter: blur(0); }
+}
+
+/* --- Giant wordmark ------------------------------------------------------- */
+
+.wordmark-giant {
+  font-family: var(--display);
+  /* site.js fits the size to the row; this is the no-JS fallback. */
+  font-size: 9vw;
+  font-weight: 400;
+  color: var(--ink);
+  letter-spacing: -0.03em;
+  line-height: 0.8;
+  margin: 0;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0.95;
+  user-select: none;
+}
+
+/* --- Site footer (app pages) ---------------------------------------------- */
+
+.site-footer {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 3rem var(--gutter) 20px;
+  overflow: hidden;
+}
+.site-footer .footer-top { padding: 0; }
+.site-footer .wordmark-giant { margin-top: 3.5rem; transform: translateX(-0.03em); }
+
+/* --- Footer block (shared by landing hero and app footer) ----------------- */
+
+.footer-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1rem;
+  width: 100%;
+  padding: 0 5px;
+}
+.footer-title {
+  font-family: var(--display);
+  font-size: var(--t-lg);
+  font-weight: 400;
+  color: var(--ink);
+  letter-spacing: -0.015em;
+  margin: 0;
+}
+.footer-divider {
+  border: none;
+  height: 1px;
+  background-color: rgb(255 255 255 / 0.2);
+  margin: 1.6rem 0;
+  width: 100%;
+}
+.footer-bottom {
+  display: flex;
+  justify-content: space-between;
   align-items: center;
-  padding: 4.5rem 0 3.5rem;
+  gap: 1.5rem;
+  width: 100%;
+  padding: 0 5px;
+}
+.footer-socials { display: flex; gap: 1.25rem; align-items: center; flex: 1; }
+.social-icon {
+  color: rgb(255 255 255 / 0.55);
+  transition: all 0.3s var(--ease-out);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+.social-icon:hover { color: var(--ink); transform: translateY(-2px); }
+.footer-links {
+  display: flex;
+  gap: 2.8rem;
+  justify-content: center;
+  align-items: center;
+  flex: 2;
+}
+.footer-link {
+  font-family: var(--sans);
+  font-size: var(--t-base);
+  color: var(--ink);
+  text-decoration: none;
+  letter-spacing: 0.03em;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+.footer-link:hover { opacity: 0.75; transform: translateY(-1px); }
+.footer-copyright {
+  font-family: var(--sans);
+  font-size: var(--t-base);
+  color: var(--ink-muted);
+  text-align: right;
+  flex: 1;
+  letter-spacing: 0.02em;
+}
+
+/* --- Landing: first screen ------------------------------------------------ */
+/* One screen tall. The capture fills the bottom 90%, a radial black blob
+   fades it into the page from the top, and the headline, footer block
+   and wordmark are layered over it -- the same stack as the reference,
+   but absolutely positioned inside this screen rather than fixed, so the
+   benchmark sections can follow underneath. */
+
+.hero-screen {
+  position: relative;
+  height: 100vh;
+  height: 100svh;
+  min-height: 620px;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.video-container {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 90%;
+  overflow: hidden;
+  z-index: -2;
+}
+#bg-video {
+  width: 100%;
+  height: 110%;
+  object-fit: cover;
+  display: block;
+  /* It is the app itself under the type, so it is held back to texture:
+     dimmed, and slightly softened so its own text never competes with
+     the headline's. */
+  opacity: 0.42;
+  filter: blur(2.5px) saturate(1.1);
+}
+
+.top-gradient {
+  position: absolute;
+  top: -30vh;
+  left: -10vw;
+  width: 120vw;
+  height: 85vh;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse 60% 55% at 50% 50%, #000 40%, rgb(0 0 0 / 0.85) 60%, transparent 100%);
+  filter: blur(30px);
+}
+/* A second, flat fade so the wordmark row always sits on near-black. */
+.hero-screen::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 38%;
+  background: linear-gradient(to bottom, transparent, rgb(0 0 0 / 0.85) 70%, #000);
+  z-index: -1;
+  pointer-events: none;
+}
+
+.hero-content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding-top: 6vh;
+  width: 95%;
+  max-width: 1100px;
+  margin: 0 auto;
 }
 
 .hero-title {
-  font-family: var(--mono);
-  /* The longest line is 23 characters and mono sets at roughly 0.6em per
-     character, so the size has to be chosen against the column width or
-     the sentence breaks in the wrong place. clamp keeps it as large as
-     the column allows without ever wrapping mid-sentence. */
-  font-size: clamp(1.6rem, 3.4vw, 2.3rem);
-  font-weight: 600;
-  line-height: 1.12;
-  letter-spacing: -0.03em;
-  margin: 0 0 1.5rem;
-  text-wrap: balance;
+  font-family: var(--serif);
+  font-size: clamp(2rem, 4.2vw, 2.8rem);
+  font-weight: 400;
+  color: var(--ink);
+  line-height: 1.15;
+  margin: 0 0 2.2rem;
+  letter-spacing: -0.015em;
+  text-shadow: 0 4px 30px rgb(0 0 0 / 0.5);
 }
 
-.hero-sub {
-  font-size: var(--t-md);
-  line-height: 1.6;
-  color: var(--ink-muted);
-  max-width: 44ch;
-  margin: 0 0 2rem;
+.hero-btn {
+  font-size: 1.1rem;
+  padding: 1.3rem 2.5rem;
+  gap: 0.9rem;
 }
-
-.hero-actions { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 2.25rem; }
 
 .hero-stat {
-  font-family: var(--mono);
+  margin: 1.4rem 0 0;
   font-size: var(--t-sm);
+  font-weight: 300;
   color: var(--ink-muted);
-  border-top: 1px solid var(--rule);
-  padding-top: 1rem;
-  margin: 0;
-  max-width: 44ch;
+  letter-spacing: 0.02em;
+  text-shadow: 0 2px 16px #000;
 }
 
-.hero-art { display: flex; justify-content: center; }
-.receipt-svg { width: 100%; max-width: 310px; height: auto; }
+.hero-screen .footer-container {
+  position: absolute;
+  top: 50%;
+  left: var(--gutter);
+  right: var(--gutter);
+  transform: translateY(-50%);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+}
+/* Pulled down a touch when the headline block is tall enough to meet it. */
+@media (max-height: 760px) {
+  .hero-screen .footer-container { top: 56%; }
+}
+
+.footer-logo-wrap {
+  position: absolute;
+  bottom: 20px;
+  left: 0;
+  right: 0;
+  width: 100%;
+  padding: 0 var(--gutter);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 3;
+}
+.footer-logo-wrap .wordmark-giant { width: 100%; transform: translateX(-0.03em); }
+
+/* --- Landing: below the fold ---------------------------------------------- */
+
+/* The landing's <main> runs edge to edge so the first screen is full
+   bleed; the reading column starts again below it. */
+main.landing { max-width: none; padding: 0; }
+.landing-main {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 2rem var(--gutter) 5rem;
+}
 
 .facts {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  border-top: 1.5px solid var(--rule-strong);
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
 }
-.fact { padding: 1.5rem 1.75rem 0 0; }
-.fact + .fact { padding-left: 1.75rem; border-left: 1px solid var(--rule); }
-.fact-value { font-size: var(--t-lg); font-weight: 600; letter-spacing: -0.02em; }
+.fact { padding: 1.75rem 1.75rem 1.75rem 0; }
+.fact + .fact { padding-left: 1.75rem; border-left: 1px solid var(--hairline); }
+.fact-value {
+  font-family: var(--serif);
+  font-size: var(--t-xl);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 1.15;
+}
 .fact-label {
-  font-family: var(--sans);
   font-size: var(--t-sm);
+  font-weight: 300;
   color: var(--ink-muted);
-  margin-top: 0.15rem;
+  margin-top: 0.35rem;
   max-width: 30ch;
 }
 
-/* Receipt artwork. The scan beam sweeps once on load and the ghost lines
-   resolve as it passes -- one orchestrated moment that dramatises what
-   the product actually does, rather than motion sprinkled everywhere. */
-
-.receipt-body { fill: var(--paper-2); stroke: var(--rule); stroke-width: 1.5; }
-.r-total-bg { fill: var(--paper-3); }
-
-.r-line {
-  fill: var(--rule);
-  animation: resolve 0.5s ease forwards;
-  animation-delay: var(--d, 0s);
+/* Numbered because this genuinely is a sequence -- image in, total out,
+   category assigned. */
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0;
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
-.r-total-label { animation-name: resolve-accent; }
-.r-total-value {
-  font-family: var(--mono);
-  font-size: 19px;
-  font-weight: 600;
-  fill: var(--ink);
-  opacity: 0;
-  animation: reveal 0.4s ease forwards;
-  animation-delay: var(--d, 0s);
+.step { padding: 0 1.75rem 0 0; }
+.step + .step { padding-left: 1.75rem; border-left: 1px solid var(--hairline); }
+.step-n {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--hairline);
+  border-radius: 50%;
+  font-size: var(--t-sm);
+  color: var(--accent);
+  margin-bottom: 0.9rem;
 }
-.scan-beam { animation: sweep 1.15s cubic-bezier(.3,.1,.2,1) forwards; }
-
-@keyframes resolve { to { fill: var(--ink-muted); } }
-@keyframes resolve-accent { to { fill: var(--accent); } }
-@keyframes reveal { to { opacity: 1; } }
-@keyframes sweep {
-  0% { transform: translateY(0); opacity: 1; }
-  92% { transform: translateY(330px); opacity: 1; }
-  100% { transform: translateY(330px); opacity: 0; }
+.step-title {
+  margin: 0 0 0.45rem;
+  font-family: var(--display);
+  font-size: var(--t-md);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+.step-body {
+  margin: 0;
+  font-size: var(--t-sm);
+  font-weight: 300;
+  color: var(--ink-muted);
+  line-height: 1.65;
+  max-width: 34ch;
 }
 
-/* --- Scan page ---------------------------------------------------------- */
+/* Benchmark bars: not categories, so white weights and the accent rather
+   than series hues -- what was, what is, and a hatched bar for the limit
+   that cannot be reached. The track is a true 0-100 axis. */
+.bench-item { grid-template-columns: minmax(6rem, 8rem) minmax(0, 1fr) auto; }
+.bench-item .item-bar { height: 10px; background: var(--paper-3); }
+.bench-item .item-amount { min-width: 4.5rem; font-weight: 500; }
+
+.bar-was { background: var(--ink-muted); }
+.bar-now { background: var(--accent); box-shadow: 0 0 14px var(--accent-glow); }
+.bar-max {
+  background: repeating-linear-gradient(135deg, rgb(255 255 255 / 0.35) 0 3px, transparent 3px 7px);
+}
+
+.section-body {
+  margin: 1.4rem 0 0;
+  font-size: var(--t-sm);
+  font-weight: 300;
+  color: var(--ink-muted);
+  line-height: 1.75;
+  max-width: 72ch;
+}
+.section-body code, .finding-body code {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.88em;
+  background: var(--paper-3);
+  border-radius: 6px;
+  padding: 0.1em 0.4em;
+  color: var(--ink);
+  /* Breaking inside a short code span splits its background in two. */
+  white-space: nowrap;
+}
+
+.findings {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0;
+}
+.finding { padding: 0 1.75rem 1.75rem 0; }
+.finding:nth-child(2n) { padding-left: 1.75rem; border-left: 1px solid var(--hairline); }
+.finding:nth-child(n+3) { padding-top: 1.75rem; border-top: 1px solid var(--hairline); }
+.finding-title {
+  margin: 0 0 0.55rem;
+  font-family: var(--display);
+  font-size: var(--t-md);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+.finding-body {
+  margin: 0;
+  font-size: var(--t-sm);
+  font-weight: 300;
+  color: var(--ink-muted);
+  line-height: 1.7;
+}
+
+.limits .ledger-label { max-width: 62ch; }
+.limits .ledger-figure { color: var(--ink-muted); font-size: var(--t-sm); font-weight: 400; }
+
+.closing {
+  text-align: center;
+  padding-top: 5rem;
+}
+.closing-line {
+  font-family: var(--serif);
+  font-size: clamp(1.6rem, 3.4vw, 2.2rem);
+  line-height: 1.2;
+  margin: 0 0 1.75rem;
+}
+.closing .hero-actions { justify-content: center; }
+.hero-actions { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+
+/* --- Scan page ------------------------------------------------------------ */
 
 #dropzone {
-  border: 1.5px dashed var(--rule-strong);
-  padding: 3rem 1.5rem;
+  border: 1.5px dashed rgb(255 255 255 / 0.25);
+  border-radius: 24px;
+  padding: 3.25rem 1.5rem;
   text-align: center;
   cursor: pointer;
-  background: transparent;
-  transition: background 0.12s ease;
+  background: var(--paper-2);
+  transition: background 0.3s var(--ease-out), border-color 0.3s var(--ease-out);
 }
-#dropzone:hover, #dropzone.dragover { background: var(--paper-2); }
-#dropzone strong { display: block; font-weight: 600; margin-bottom: 0.3rem; }
-#dropzone .hint { font-family: var(--sans); font-size: var(--t-sm); color: var(--ink-muted); }
+#dropzone:hover, #dropzone.dragover { background: var(--paper-3); border-color: var(--accent); }
+#dropzone strong {
+  display: block;
+  font-family: var(--display);
+  font-size: var(--t-lg);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  margin-bottom: 0.35rem;
+}
+#dropzone .hint { font-size: var(--t-sm); font-weight: 300; color: var(--ink-muted); }
 
-.controls { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; margin-top: 1.25rem; }
+.controls { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; margin-top: 1.4rem; }
 .controls .status { font-size: var(--t-sm); color: var(--ink-muted); }
 
-.progress { margin-top: 1.25rem; }
-.progress-track { height: 3px; background: var(--paper-3); }
-.progress-fill { height: 100%; width: 0; background: var(--accent); transition: width 0.3s ease; }
+.progress { margin-top: 1.4rem; }
+.progress-track { height: 4px; background: var(--paper-3); border-radius: var(--pill); overflow: hidden; }
+.progress-fill { height: 100%; width: 0; background: var(--accent); border-radius: var(--pill); box-shadow: 0 0 12px var(--accent-glow); transition: width 0.3s ease; }
 .progress-meta {
   display: flex;
   gap: 1.25rem;
   flex-wrap: wrap;
-  margin-top: 0.5rem;
+  margin-top: 0.6rem;
   font-size: var(--t-xs);
   color: var(--ink-muted);
 }
@@ -758,22 +1143,28 @@ tbody td.num .editable input { text-align: right; }
 
 .queue-row {
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) auto;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
   align-items: center;
   gap: 1rem;
-  padding: 0.6rem 0;
+  padding: 0.7rem 0;
 }
 .queue-row + .queue-row { border-top: 1px solid var(--rule); }
-.queue-thumb { width: 40px; height: 40px; object-fit: cover; border: 1px solid var(--rule); }
+.queue-thumb { width: 44px; height: 44px; object-fit: cover; border-radius: 10px; border: 1px solid var(--hairline); }
 .queue-info { min-width: 0; }
 .queue-name { font-size: var(--t-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.queue-detail { font-size: var(--t-xs); color: var(--ink-muted); margin-top: 0.1rem; }
+.queue-detail { font-size: var(--t-xs); color: var(--ink-muted); margin-top: 0.15rem; }
 .queue-detail.queue-error { color: var(--err); }
-.queue-status { font-size: var(--t-xs); white-space: nowrap; }
+.queue-status {
+  font-size: var(--t-xs);
+  white-space: nowrap;
+  padding: 0.25rem 0.7rem;
+  border-radius: var(--pill);
+  border: 1px solid var(--hairline);
+}
 .queue-status.pending { color: var(--ink-muted); }
-.queue-status.scanning { color: var(--accent); font-weight: 600; }
-.queue-status.done { color: var(--ok); font-weight: 600; }
-.queue-status.error { color: var(--err); font-weight: 600; }
+.queue-status.scanning { color: var(--accent); border-color: var(--accent); }
+.queue-status.done { color: var(--paper); background: var(--ok); border-color: var(--ok); }
+.queue-status.error { color: var(--err); border-color: var(--err); }
 
 @keyframes settle {
   from { background: var(--accent-wash); }
@@ -789,209 +1180,94 @@ tbody td.num .editable input { text-align: right; }
   animation: spin 0.7s linear infinite;
   display: inline-block;
   vertical-align: -1px;
-  margin-right: 0.35rem;
+  margin-right: 0.4rem;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* --- Motion ------------------------------------------------------------- */
+/* --- Motion --------------------------------------------------------------- */
 
 @media (prefers-reduced-motion: reduce) {
-  .r-line, .r-total-value, .scan-beam, .queue-row.just-done, .skeleton::after, .spinner {
+  .queue-row.just-done, .skeleton::after, .spinner,
+  .blinking-dot, .blinking-dot::after,
+  .word-inner, .letter-inner {
     animation: none !important;
   }
-  .r-line { fill: var(--ink-muted); }
-  .r-total-label { fill: var(--accent); }
-  .r-total-value { opacity: 1; }
-  .scan-beam { display: none; }
+  .word-inner, .letter-inner { opacity: 1; transform: none; filter: none; }
+  .letter-inner { opacity: 0.95; }
+  .blinking-dot::after { display: none; }
   .progress-fill { transition: none; }
+  button, .button, .social-icon, .footer-link { transition: none; }
+  button:hover, .button:hover, .social-icon:hover, .footer-link:hover { transform: none; }
+  #bg-video { display: none; }
+  .video-container { background: url("media/app-loop-poster.jpg") center / cover no-repeat; opacity: 0.42; filter: blur(2.5px); }
 }
 
-/* --- Narrow screens ----------------------------------------------------- */
+/* --- Narrow screens ------------------------------------------------------- */
 
 @media (max-width: 980px) {
   .plots { grid-template-columns: 1fr; gap: 2rem; }
-  .summary { grid-template-columns: 1fr 1fr; gap: 1.25rem 0; }
+  .summary { grid-template-columns: 1fr 1fr; gap: 1.5rem 0; }
   .figure { padding: 0 1.25rem; }
   .figure:nth-child(odd) { padding-left: 0; border-left: 0; }
-  .hero { grid-template-columns: 1fr; gap: 2.5rem; padding: 2.5rem 0; }
-  .hero-art { order: -1; max-width: 220px; }
+
+  .steps, .findings { grid-template-columns: 1fr; }
+  .step, .finding { padding: 1.5rem 0 0; }
+  .step + .step, .finding:nth-child(n+2) {
+    padding-left: 0;
+    padding-top: 1.5rem;
+    border-left: 0;
+    border-top: 1px solid var(--hairline);
+  }
+  .finding { padding-bottom: 1.5rem; }
+  .step-body { max-width: none; }
+
+  .footer-links { gap: 1.6rem; }
 }
 
 @media (max-width: 720px) {
-  :root { --gutter: 1.1rem; }
+  :root { --gutter: 16px; }
 
   /* The chart keeps a 760-unit viewBox at every width, so on a phone the
      SVG scales to about half and 12px axis text lands near 6px. */
   .chart .axis-label, .chart .value-label { font-size: 18px; }
 
+  .masthead { gap: 0.75rem; }
+  .masthead nav { margin-left: 0; width: 100%; justify-content: space-between; }
+  .masthead nav a { padding: 0.4rem 0.8rem; }
+
   .facts { grid-template-columns: 1fr; }
-  .fact { padding: 1.1rem 0 0; }
-  .fact + .fact { padding-left: 0; border-left: 0; border-top: 1px solid var(--rule); }
+  .fact { padding: 1.25rem 0; }
+  .fact + .fact { padding-left: 0; border-left: 0; border-top: 1px solid var(--hairline); }
 
   /* The bar is display:none here, which removes it from the grid
-     entirely -- so four children remain and the track list needs four
-     columns, or the share percentage wraps onto a row of its own. */
-  .item {
-    grid-template-columns: 10px minmax(0, 1fr) auto auto;
-    gap: 0.5rem;
-  }
+     entirely -- so four children remain and the track list needs four. */
+  .item { grid-template-columns: 10px minmax(0, 1fr) auto auto; gap: 0.5rem; }
   .item-bar { display: none; }
   .item-amount { min-width: 0; }
   .item-share { min-width: 0; }
 
-  /* A long category name overflowed the Top category figure at 2rem. */
+  .bench-item { grid-template-columns: minmax(5rem, 7rem) minmax(0, 1fr) auto; }
+  /* These three rows ARE the comparison; their bars stay. */
+  .bench-item .item-bar { display: block; }
+
   .figure-value { font-size: var(--t-lg); }
   .figure-value.is-text { font-size: var(--t-md); }
+  .figure.lead .figure-value { font-size: var(--t-xl); }
 
-  /* Stack the section note under its heading rather than fighting it
-     for the same line. */
-  .section-head { flex-wrap: wrap; gap: 0.15rem 1rem; }
-  .section-note { margin-left: 0; flex-basis: 100%; }
+  .section-head { flex-wrap: wrap; gap: 0.3rem 1rem; }
+  .section-note { margin-left: 0; flex-basis: 100%; text-align: left; }
 
-  /* Five columns will not fit a phone; the filename is the least useful
-     for scanning spend, so it goes and the rest stay reachable. */
   thead th:nth-child(4), tbody td:nth-child(4) { display: none; }
   tbody td:first-child { white-space: nowrap; }
 
-  .figure.lead .figure-value { font-size: var(--t-xl); }
-}
+  /* The footer row stacks: links first, then socials and copyright. */
+  .footer-top { flex-direction: column; align-items: flex-start; gap: 0.35rem; }
+  .footer-title { font-size: var(--t-md); }
+  .footer-divider { margin: 1.1rem 0; }
+  .footer-bottom { flex-wrap: wrap; gap: 1rem 1.5rem; }
+  .footer-links { order: -1; flex: 1 1 100%; justify-content: flex-start; gap: 1.25rem; flex-wrap: wrap; }
+  .footer-copyright { text-align: right; }
 
-/* --- Landing: how it works ---------------------------------------------- */
-/* Numbered because this genuinely is a sequence -- image in, total out,
-   category assigned. Numbers on anything that is not a sequence are
-   decoration pretending to be structure. */
-
-.steps {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.step { padding: 0 1.75rem 0 0; }
-.step + .step { padding-left: 1.75rem; border-left: 1px solid var(--rule); }
-
-.step-n {
-  display: block;
-  font-size: var(--t-sm);
-  color: var(--accent);
-  font-weight: 600;
-  margin-bottom: 0.5rem;
-}
-.step-title {
-  margin: 0 0 0.4rem;
-  font-size: var(--t-base);
-  font-weight: 600;
-}
-.step-body {
-  margin: 0;
-  font-size: var(--t-sm);
-  color: var(--ink-muted);
-  line-height: 1.6;
-  max-width: 34ch;
-}
-
-/* --- Landing: benchmark bars -------------------------------------------- */
-/* Same line-item component as the ledger. These are not categories, so
-   they take ink weights rather than series hues: what was, what is, and
-   a hatched bar for the limit that cannot be reached. */
-
-.bench-item { grid-template-columns: minmax(6rem, 8rem) minmax(0, 1fr) auto; }
-.bench-item .item-bar { height: 12px; }
-.bench-item .item-amount { min-width: 4.5rem; font-weight: 600; }
-
-.bar-was { background: var(--ink-muted); }
-.bar-now { background: var(--accent); }
-.bar-max {
-  background: repeating-linear-gradient(
-    135deg,
-    var(--rule) 0 4px,
-    transparent 4px 8px
-  );
-  border: 1px solid var(--rule);
-}
-
-/* The track is a 0-100 axis, so the empty space past the ceiling bar is
-   meaningful: it is the part no parsing rule can reach. */
-.bench-item .item-bar { background: var(--paper-2); }
-
-.section-body {
-  margin: 1.25rem 0 0;
-  font-size: var(--t-sm);
-  color: var(--ink-muted);
-  line-height: 1.7;
-  max-width: 72ch;
-}
-.section-body code, .finding-body code {
-  font-family: var(--mono);
-  font-size: 0.92em;
-  background: var(--paper-2);
-  padding: 0.05em 0.3em;
-  color: var(--ink);
-  /* Breaking inside a short code span splits its tinted background in
-     two and strands the punctuation after it on the next line. */
-  white-space: nowrap;
-}
-
-/* --- Landing: findings --------------------------------------------------- */
-
-.findings {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 0;
-}
-.finding { padding: 0 1.75rem 1.75rem 0; }
-.finding:nth-child(2n) {
-  padding-left: 1.75rem;
-  border-left: 1px solid var(--rule);
-}
-.finding:nth-child(n+3) {
-  padding-top: 1.75rem;
-  border-top: 1px solid var(--rule);
-}
-
-.finding-title {
-  margin: 0 0 0.5rem;
-  font-size: var(--t-base);
-  font-weight: 600;
-  line-height: 1.3;
-}
-.finding-body {
-  margin: 0;
-  font-size: var(--t-sm);
-  color: var(--ink-muted);
-  line-height: 1.65;
-}
-
-/* --- Landing: limits and close ------------------------------------------- */
-
-.limits .ledger-label { max-width: 62ch; font-family: var(--sans); }
-.limits .ledger-figure { color: var(--ink-muted); font-size: var(--t-sm); }
-
-.closing { border-top: 1.5px solid var(--rule-strong); margin-top: 1rem; }
-.closing-line {
-  font-family: var(--mono);
-  font-size: var(--t-md);
-  font-weight: 600;
-  margin: 0 0 1.25rem;
-}
-
-@media (max-width: 980px) {
-  .steps, .findings { grid-template-columns: 1fr; }
-  .step, .finding { padding: 1.25rem 0 0; }
-  .step + .step, .finding:nth-child(n+2) {
-    padding-left: 0;
-    padding-top: 1.25rem;
-    border-left: 0;
-    border-top: 1px solid var(--rule);
-  }
-  .step-body { max-width: none; }
-}
-
-@media (max-width: 720px) {
-  .bench-item { grid-template-columns: minmax(5rem, 7rem) minmax(0, 1fr) auto; }
-  /* The ledger bar is hidden on narrow screens generally, but these three
-     rows ARE the comparison -- without them there is nothing to compare. */
-  .bench-item .item-bar { display: block; }
+  .hero-btn { padding: 1.05rem 2rem; font-size: 1rem; }
+  .hero-screen .footer-container { top: auto; bottom: calc(20px + 13vw); transform: none; }
 }

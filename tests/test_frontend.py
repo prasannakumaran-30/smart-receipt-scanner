@@ -44,12 +44,11 @@ def test_series_palette_has_all_eight_slots(css):
 def test_accent_is_not_a_category_colour(css):
     """The accent must never equal a series hue.
 
-    In the previous dark theme the UI accent sat ~5 dE from series-1
-    (Food) for normal vision -- far below the 15 dE floor -- so chart
-    bars painted with it read as that category. The current accent is
-    measured at 20.3 dE from the nearest series hue; this test guards
-    the cheap half of that, which is that the two tokens never collapse
-    onto the same value in either colour scheme.
+    An earlier theme's accent sat ~5 dE from series-1 (Food) for normal
+    vision -- far below the 15 dE floor -- so chart bars painted with it
+    read as that category. The neon accent is measured at 23.8 dE from
+    the nearest series hue (Utilities); this test guards the cheap half
+    of that, which is that the two tokens never collapse onto one value.
     """
     for block in re.findall(r":root\s*\{(.*?)\n\s*\}", css, re.S):
         accent = re.search(r"--accent:\s*(#[0-9a-fA-F]{3,8})", block)
@@ -213,27 +212,27 @@ def test_fonts_are_vendored_not_fetched_from_a_cdn(css):
         assert os.path.isfile(os.path.join(FRONTEND, src)), f"missing font file: {src}"
 
 
-def test_both_colour_schemes_define_a_full_series_ramp(css):
-    """Dark is a chosen palette, not an inversion, so it needs its own
-    eight validated slots rather than filters over the light ones."""
+def test_dark_theme_has_one_validated_ramp(css):
+    """The site is black by design, not a dark mode bolted onto a light
+    one. That means exactly one categorical ramp -- the dark set,
+    validated against #000 -- and no auto-inversion shortcut."""
     blocks = re.findall(r":root\s*\{(.*?)\n\s*\}", css, re.S)
     ramps = [b for b in blocks if "--series-1:" in b]
-    assert len(ramps) == 2, f"expected a light and a dark ramp, found {len(ramps)}"
-    for ramp in ramps:
-        found = re.findall(r"--series-(\d):", ramp)
-        assert sorted(found) == [str(i) for i in range(1, 9)]
-    assert "prefers-color-scheme: dark" in css
-
-    # An auto-inverted dark mode is the shortcut this is meant to rule out.
+    assert len(ramps) == 1, f"expected one ramp, found {len(ramps)}"
+    found = re.findall(r"--series-(\d):", ramps[0])
+    assert sorted(found) == [str(i) for i in range(1, 9)]
+    assert "--paper: #000000" in ramps[0], "the ramp was validated against pure black"
+    assert "color-scheme: dark" in ramps[0]
     assert "filter: invert" not in css.replace(" ", "")
 
 
-def test_no_rounded_corners_on_controls(css):
-    """Uniform border-radius on everything is the card-kit signature this
-    design deliberately drops; the page should read as printed."""
+def test_buttons_are_pills(css):
+    """Every button shares the pill shape; a square one would be a
+    leftover from the previous design."""
     button_rule = re.search(r"\nbutton, \.button \{(.*?)\}", css, re.S)
     assert button_rule, "could not find the button rule"
-    assert "border-radius: 0" in button_rule.group(1)
+    assert "border-radius: var(--pill)" in button_rule.group(1)
+    assert "--pill: 9999px" in css
 
 
 def test_category_select_offers_every_category():
@@ -313,3 +312,73 @@ def test_landing_states_what_the_tool_gets_wrong():
     html = read("index.html")
     assert "What it gets wrong" in html
     assert "in-sample" in html, "the in-sample caveat should survive edits"
+
+
+# --- Black + neon redesign ------------------------------------------------
+
+
+@pytest.mark.parametrize("page", PAGES)
+def test_page_loads_the_shared_script(page):
+    """Reveals, the wordmark and the live dot live in site.js."""
+    assert '<script src="site.js"></script>' in read(page)
+    assert os.path.isfile(os.path.join(FRONTEND, "site.js"))
+
+
+@pytest.mark.parametrize("page", PAGES)
+def test_page_signs_off_with_the_wordmark(page):
+    assert 'class="wordmark-giant' in read(page)
+
+
+def test_new_animations_have_a_reduced_motion_opt_out(css):
+    block = re.search(
+        r"@media \(prefers-reduced-motion: reduce\) \{(.*?)\n\}", css, re.S
+    ).group(1)
+    for selector in (".word-inner", ".letter-inner", ".blinking-dot", "#bg-video"):
+        assert selector in block, f"{selector} has no reduced-motion opt-out"
+
+
+def test_landing_video_is_a_muted_local_loop():
+    """Autoplay only works muted and inline on phones; the poster covers
+    reduced motion and slow connections. Both files ship in the repo --
+    nothing is streamed from elsewhere."""
+    html = read("index.html")
+    video = re.search(r"<video[^>]*>", html, re.S).group(0)
+    for attr in ("autoplay", "muted", "loop", "playsinline", 'poster="media/app-loop-poster.jpg"'):
+        assert attr in video, f"hero video is missing {attr}"
+    assert '<source src="media/app-loop.mp4"' in html
+    for name in ("app-loop.mp4", "app-loop-poster.jpg"):
+        assert os.path.isfile(os.path.join(FRONTEND, "media", name)), f"missing media/{name}"
+
+
+def test_no_custom_cursor():
+    """Removed on request: a pill trailing the pointer got in the way.
+    The system cursor is the only cursor."""
+    for name in ("index.html", "site.js", "style.css"):
+        text = read(name)
+        for leftover in ("cursor-ring", "glass-cursor", "data-cursor", "cursor: none"):
+            assert leftover not in text, f"{name} still has {leftover}"
+
+
+def test_live_dot_is_backed_by_the_health_check():
+    """The pulsing dot claims the scanner is ready, so it has to check."""
+    assert "data-health" in read("index.html")
+    js = read("site.js")
+    assert "/health" in js and "is-offline" in js
+
+
+def test_no_reference_template_content_leaked():
+    """The look came from a reference page; none of its brand, copy or
+    hosted assets should have come with it."""
+    for page in PAGES:
+        html = read(page).lower()
+        for leak in ("loopstack", "getlayers", "closed beta", "book a demo", "say</span> hello"):
+            assert leak not in html, f"{page} still contains '{leak}'"
+
+
+@pytest.mark.parametrize("page", PAGES)
+def test_internal_links_resolve(page):
+    html = read(page)
+    for href in re.findall(r'href="([^"#:]+\.html)(?:#[^"]*)?"', html):
+        assert os.path.isfile(os.path.join(FRONTEND, href)), f"{page} links to missing {href}"
+    for anchor in re.findall(r'href="#([^"]+)"', html):
+        assert f'id="{anchor}"' in html, f"{page} links to missing #{anchor}"

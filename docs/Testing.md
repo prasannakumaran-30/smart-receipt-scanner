@@ -7,7 +7,7 @@ pip install -r backend/requirements-dev.txt
 pytest
 ```
 
-All 106 tests pass. The end-to-end tests invoke a real Tesseract install and
+All 136 tests pass. The end-to-end tests invoke a real Tesseract install and
 skip automatically when Tesseract is absent, so the suite stays green on
 machines without OCR.
 
